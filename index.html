@@ -1,0 +1,519 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Three.js + YASim WASM Flight Simulation</title>
+    <style>
+        body { 
+            margin: 0; 
+            padding: 20px;
+            font-family: Arial, sans-serif;
+            background: #1a1a1a;
+            color: white;
+        }
+        #container { 
+            width: 100vw; 
+            height: 60vh; 
+            border: 2px solid #333;
+            margin-bottom: 20px;
+            position: relative;
+        }
+        #controls {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+        button {
+            padding: 10px 20px;
+            background: #4CAF50;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: background 0.3s;
+        }
+        button:hover:not(:disabled) { background: #45a049; }
+        button:disabled { background: #666; cursor: not-allowed; }
+        
+        .flight-data {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            background: rgba(0,0,0,0.7);
+            padding: 15px;
+            border-radius: 8px;
+            font-family: 'Courier New', monospace;
+            font-size: 12px;
+            color: #00ff00;
+            min-width: 200px;
+        }
+        
+        #output {
+            background: #2a2a2a;
+            padding: 15px;
+            border-radius: 5px;
+            font-family: 'Courier New', monospace;
+            font-size: 14px;
+            max-height: 200px;
+            overflow-y: auto;
+        }
+        .error { color: #ff6b6b; }
+        .success { color: #51cf66; }
+        .info { color: #74c0fc; }
+        .warning { color: #ffa726; }
+        
+        .section {
+            display: flex;
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+        .left-panel {
+            flex: 2;
+        }
+        .right-panel {
+            flex: 1;
+        }
+    </style>
+</head>
+<body>
+    <h1>🚁 Three.js + YASim WASM Flight Simulation</h1>
+    
+    <div class="section">
+        <div class="left-panel">
+            <div id="container">
+                <div class="flight-data" id="flightData">
+                    <div><strong>Flight Data</strong></div>
+                    <div>Altitude: <span id="altDisplay">0</span> m</div>
+                    <div>Airspeed: <span id="speedDisplay">0</span> kts</div>
+                    <div>Heading: <span id="hdgDisplay">0</span>°</div>
+                    <div>Pitch: <span id="pitchDisplay">0</span>°</div>
+                    <div>Roll: <span id="rollDisplay">0</span>°</div>
+                    <div>Climb Rate: <span id="climbDisplay">0</span> fps</div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="right-panel">
+            <div id="controls">
+                <button id="loadWasm">Load YASim WASM</button>
+                <button id="testMath" disabled>Test Basic Math</button>
+                <button id="testVector" disabled>Test Vector Math</button>
+                <button id="testCoords" disabled>Test Coordinates</button>
+                <button id="testFlightState" disabled>Test Flight State</button>
+                <button id="testFlightDynamics" disabled>Test Flight Dynamics</button>
+                <button id="testComprehensive" disabled>Comprehensive Test</button>
+                <button id="startFlightSim" disabled>Start Flight Sim</button>
+                <button id="stopFlightSim" disabled>Stop Flight Sim</button>
+            </div>
+        </div>
+    </div>
+    
+    <div id="output">
+        <div class="info">Ready to load YASim WASM module...</div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script>
+        let scene, camera, renderer, aircraft, ground;
+        let wasmModule = null;
+        let animationId = null;
+        let lastTime = 0;
+        let flightSimRunning = false;
+
+        // Flight data state
+        let flightData = {
+            altitude: 1000,
+            airspeed: 0,
+            heading: 0,
+            pitch: 0,
+            roll: 0,
+            climbRate: 0
+        };
+
+        // Initialize Three.js scene
+        function initThreeJS() {
+            const container = document.getElementById('container');
+            
+            // Scene setup
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x87CEEB); // Sky blue
+            scene.fog = new THREE.Fog(0x87CEEB, 100, 1000);
+            
+            // Camera setup
+            camera = new THREE.PerspectiveCamera(75, container.clientWidth / container.clientHeight, 0.1, 10000);
+            camera.position.set(-20, 10, 20);
+            camera.lookAt(0, 0, 0);
+            
+            // Renderer setup
+            renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer.setSize(container.clientWidth, container.clientHeight);
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            container.appendChild(renderer.domElement);
+            
+            // Create aircraft (more realistic shape)
+            const aircraftGroup = new THREE.Group();
+            
+            // Fuselage
+            const fuselageGeometry = new THREE.CylinderGeometry(0.5, 0.3, 8, 8);
+            const fuselageMaterial = new THREE.MeshPhongMaterial({ color: 0x3498db });
+            const fuselage = new THREE.Mesh(fuselageGeometry, fuselageMaterial);
+            fuselage.rotation.z = Math.PI / 2;
+            fuselage.castShadow = true;
+            aircraftGroup.add(fuselage);
+            
+            // Wings
+            const wingGeometry = new THREE.BoxGeometry(12, 0.2, 2);
+            const wingMaterial = new THREE.MeshPhongMaterial({ color: 0x2980b9 });
+            const wings = new THREE.Mesh(wingGeometry, wingMaterial);
+            wings.position.z = -1;
+            wings.castShadow = true;
+            aircraftGroup.add(wings);
+            
+            // Tail
+            const tailGeometry = new THREE.BoxGeometry(3, 0.2, 1);
+            const tail = new THREE.Mesh(tailGeometry, wingMaterial);
+            tail.position.x = -3.5;
+            tail.castShadow = true;
+            aircraftGroup.add(tail);
+            
+            // Vertical stabilizer
+            const vstabGeometry = new THREE.BoxGeometry(0.2, 3, 1);
+            const vstab = new THREE.Mesh(vstabGeometry, wingMaterial);
+            vstab.position.x = -3.5;
+            vstab.position.y = 1;
+            vstab.castShadow = true;
+            aircraftGroup.add(vstab);
+            
+            aircraft = aircraftGroup;
+            aircraft.position.set(0, 5, 0);
+            scene.add(aircraft);
+            
+            // Add detailed ground
+            const groundGeometry = new THREE.PlaneGeometry(200, 200, 10, 10);
+            const groundMaterial = new THREE.MeshLambertMaterial({ color: 0x228B22 });
+            ground = new THREE.Mesh(groundGeometry, groundMaterial);
+            ground.rotation.x = -Math.PI / 2;
+            ground.position.y = -10;
+            ground.receiveShadow = true;
+            scene.add(ground);
+            
+            // Add some terrain features
+            for (let i = 0; i < 10; i++) {
+                const treeGeometry = new THREE.CylinderGeometry(0.5, 2, 8);
+                const treeMaterial = new THREE.MeshLambertMaterial({ color: 0x2F4F2F });
+                const tree = new THREE.Mesh(treeGeometry, treeMaterial);
+                tree.position.set(
+                    (Math.random() - 0.5) * 150,
+                    -6,
+                    (Math.random() - 0.5) * 150
+                );
+                tree.castShadow = true;
+                scene.add(tree);
+            }
+            
+            // Lighting
+            const ambientLight = new THREE.AmbientLight(0x404040, 0.4);
+            scene.add(ambientLight);
+            
+            const directionalLight = new THREE.DirectionalLight(0xffffff, 0.8);
+            directionalLight.position.set(20, 20, 10);
+            directionalLight.castShadow = true;
+            directionalLight.shadow.mapSize.width = 2048;
+            directionalLight.shadow.mapSize.height = 2048;
+            scene.add(directionalLight);
+            
+            // Initial render
+            renderer.render(scene, camera);
+            
+            log("Three.js flight visualization initialized", "success");
+        }
+
+        // Update flight data display
+        function updateFlightDataDisplay() {
+            document.getElementById('altDisplay').textContent = flightData.altitude.toFixed(0);
+            document.getElementById('speedDisplay').textContent = flightData.airspeed.toFixed(0);
+            document.getElementById('hdgDisplay').textContent = flightData.heading.toFixed(0);
+            document.getElementById('pitchDisplay').textContent = flightData.pitch.toFixed(1);
+            document.getElementById('rollDisplay').textContent = flightData.roll.toFixed(1);
+            document.getElementById('climbDisplay').textContent = flightData.climbRate.toFixed(1);
+        }
+
+        // Update aircraft visual representation
+        function updateAircraftVisual() {
+            if (!aircraft) return;
+            
+            // Position based on altitude (scaled for visualization)
+            aircraft.position.y = (flightData.altitude - 1000) / 50;
+            
+            // Attitude
+            aircraft.rotation.x = flightData.pitch * Math.PI / 180;
+            aircraft.rotation.z = -flightData.roll * Math.PI / 180;
+            aircraft.rotation.y = flightData.heading * Math.PI / 180;
+            
+            // Camera follow (chase cam)
+            const cameraOffset = new THREE.Vector3(-30, 15, 0);
+            cameraOffset.applyQuaternion(aircraft.quaternion);
+            camera.position.copy(aircraft.position).add(cameraOffset);
+            camera.lookAt(aircraft.position);
+        }
+
+        // Logging function
+        function log(message, type = "info") {
+            const output = document.getElementById('output');
+            const timestamp = new Date().toLocaleTimeString();
+            const div = document.createElement('div');
+            div.className = type;
+            div.textContent = `[${timestamp}] ${message}`;
+            output.appendChild(div);
+            output.scrollTop = output.scrollHeight;
+        }
+
+        // Load WASM module
+        async function loadWASM() {
+            try {
+                log("Loading YASim WASM module...", "info");
+                
+                // Load the actual YASim WASM module
+                const YasimModule = window.YasimModule || await import('./yasim.js').then(m => m.default);
+                wasmModule = await YasimModule();
+                
+                log("YASim WASM module loaded successfully", "success");
+                
+                // Test basic connection
+                const magic = wasmModule._get_magic_number();
+                log(`WASM connection test - Magic number: ${magic}`, magic === 42 ? "success" : "error");
+                
+                // Enable buttons
+                document.getElementById('testMath').disabled = false;
+                document.getElementById('testVector').disabled = false;
+                document.getElementById('testCoords').disabled = false;
+                document.getElementById('testFlightState').disabled = false;
+                document.getElementById('testFlightDynamics').disabled = false;
+                document.getElementById('testComprehensive').disabled = false;
+                document.getElementById('startFlightSim').disabled = false;
+                
+            } catch (error) {
+                log(`Error loading WASM: ${error.message}`, "error");
+            }
+        }
+
+        // Test functions using clean names
+        function testMath() {
+            if (!wasmModule) {
+                log("WASM module not loaded", "error");
+                return;
+            }
+            
+            try {
+                const magic = wasmModule._get_magic_number();
+                const sum = wasmModule._add(15.5, 24.3);
+                const product = wasmModule._multiply(7, 8);
+                const distance = wasmModule._distance3d(0, 0, 0, 3, 4, 5);
+                const magnitude = wasmModule._vector_magnitude(1, 2, 3);
+                
+                log(`Magic number: ${magic}`, "success");
+                log(`15.5 + 24.3 = ${sum}`, "success");
+                log(`7 × 8 = ${product}`, "success");
+                log(`Distance (0,0,0) to (3,4,5): ${distance.toFixed(3)}`, "success");
+                log(`Vector magnitude (1,2,3): ${magnitude.toFixed(3)}`, "success");
+                
+            } catch (error) {
+                log(`Math test error: ${error.message}`, "error");
+            }
+        }
+
+        function testVector() {
+            if (!wasmModule) {
+                log("WASM module not loaded", "error");
+                return;
+            }
+            
+            try {
+                log("Testing vector math library...", "info");
+                const result = wasmModule._test_vector_operations();
+                log(`Vector operations test: ${result ? 'PASSED' : 'FAILED'}`, result ? "success" : "error");
+            } catch (error) {
+                log(`Vector test error: ${error.message}`, "error");
+            }
+        }
+
+        function testCoords() {
+            if (!wasmModule) {
+                log("WASM module not loaded", "error");
+                return;
+            }
+            
+            try {
+                log("Testing coordinate systems...", "info");
+                const coordError = wasmModule._test_coordinate_conversion();
+                log(`Coordinate conversion error: ${coordError.toFixed(6)}`, coordError < 0.01 ? "success" : "warning");
+                
+                const rotError = wasmModule._test_rotation_matrices();
+                log(`Rotation matrix error: ${rotError.toFixed(3)}°`, rotError < 0.1 ? "success" : "warning");
+            } catch (error) {
+                log(`Coordinate test error: ${error.message}`, "error");
+            }
+        }
+
+        function testFlightState() {
+            if (!wasmModule) {
+                log("WASM module not loaded", "error");
+                return;
+            }
+            
+            try {
+                log("Testing FlightGear flight state system...", "info");
+                
+                const initResult = wasmModule._init_flight_state();
+                log(`Flight state initialization: ${initResult ? 'SUCCESS' : 'FAILED'}`, initResult ? "success" : "error");
+                
+                const airspeed = wasmModule._test_flight_state_basic();
+                log(`Basic flight state test - Airspeed: ${airspeed.toFixed(1)} kts`, "success");
+                
+                const finalAlt = wasmModule._test_flight_integration();
+                log(`Flight integration test - Final altitude: ${finalAlt.toFixed(0)}m`, "success");
+                
+            } catch (error) {
+                log(`Flight state test error: ${error.message}`, "error");
+            }
+        }
+
+        function testFlightDynamics() {
+            if (!wasmModule) {
+                log("WASM module not loaded", "error");
+                return;
+            }
+            
+            try {
+                log("Testing flight dynamics calculations...", "info");
+                const machNumber = wasmModule._test_flight_dynamics();
+                log(`Flight dynamics test - Mach number: ${machNumber.toFixed(3)}`, "success");
+            } catch (error) {
+                log(`Flight dynamics test error: ${error.message}`, "error");
+            }
+        }
+
+        function testComprehensive() {
+            if (!wasmModule) {
+                log("WASM module not loaded", "error");
+                return;
+            }
+            
+            try {
+                log("Running comprehensive flight test scenario...", "info");
+                const cruiseAlt = wasmModule._test_comprehensive_flight();
+                log(`Comprehensive flight test - Cruise altitude: ${cruiseAlt.toFixed(0)}m`, "success");
+            } catch (error) {
+                log(`Comprehensive flight test error: ${error.message}`, "error");
+            }
+        }
+
+        // Real-time flight simulation
+        function flightSimLoop(currentTime) {
+            if (!flightSimRunning || !wasmModule) return;
+            
+            const deltaTime = Math.min((currentTime - lastTime) / 1000, 0.1); // Cap at 100ms
+            lastTime = currentTime;
+            
+            if (deltaTime > 0) {
+                // Step the WASM flight simulation
+                try {
+                    const altitude = wasmModule._step_flight_simulation(deltaTime);
+                    const airspeed = wasmModule._get_current_airspeed();
+                    const heading = wasmModule._get_current_heading();
+                    
+                    // Update flight data
+                    flightData.altitude = altitude;
+                    flightData.airspeed = airspeed;
+                    flightData.heading = heading;
+                    
+                    // Add some simulated pitch and roll variations
+                    flightData.pitch = Math.sin(currentTime * 0.001) * 2; // Gentle pitch oscillation
+                    flightData.roll = Math.cos(currentTime * 0.0008) * 3; // Gentle roll oscillation
+                    flightData.climbRate = (altitude - flightData.altitude) / deltaTime; // Approximate climb rate
+                    
+                    // Update displays
+                    updateFlightDataDisplay();
+                    updateAircraftVisual();
+                    
+                } catch (error) {
+                    log(`Simulation error: ${error.message}`, "error");
+                    stopFlightSim();
+                    return;
+                }
+            }
+            
+            // Render the scene
+            renderer.render(scene, camera);
+            animationId = requestAnimationFrame(flightSimLoop);
+        }
+
+        function startFlightSim() {
+            if (flightSimRunning) return;
+            
+            flightSimRunning = true;
+            lastTime = performance.now();
+            animationId = requestAnimationFrame(flightSimLoop);
+            
+            document.getElementById('startFlightSim').disabled = true;
+            document.getElementById('stopFlightSim').disabled = false;
+            
+            log("Real-time flight simulation started", "success");
+        }
+
+        function stopFlightSim() {
+            flightSimRunning = false;
+            if (animationId) {
+                cancelAnimationFrame(animationId);
+                animationId = null;
+            }
+            
+            document.getElementById('startFlightSim').disabled = false;
+            document.getElementById('stopFlightSim').disabled = true;
+            
+            log("Flight simulation stopped", "info");
+        }
+
+        // Event listeners
+        document.getElementById('loadWasm').addEventListener('click', loadWASM);
+        document.getElementById('testMath').addEventListener('click', testMath);
+        document.getElementById('testVector').addEventListener('click', testVector);
+        document.getElementById('testCoords').addEventListener('click', testCoords);
+        document.getElementById('testFlightState').addEventListener('click', testFlightState);
+        document.getElementById('testFlightDynamics').addEventListener('click', testFlightDynamics);
+        document.getElementById('testComprehensive').addEventListener('click', testComprehensive);
+        document.getElementById('startFlightSim').addEventListener('click', startFlightSim);
+        document.getElementById('stopFlightSim').addEventListener('click', stopFlightSim);
+
+        // Handle window resize
+        window.addEventListener('resize', () => {
+            const container = document.getElementById('container');
+            camera.aspect = container.clientWidth / container.clientHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(container.clientWidth, container.clientHeight);
+        });
+
+        // Load YASim script
+        const script = document.createElement('script');
+        script.src = './yasim.js';
+        script.onload = () => {
+            log("YASim script loaded successfully", "success");
+        };
+        script.onerror = () => {
+            log("Failed to load YASim script - make sure yasim.js exists", "error");
+        };
+        document.head.appendChild(script);
+
+        // Initialize when page loads
+        window.addEventListener('load', () => {
+            initThreeJS();
+            log("Three.js + YASim WASM flight simulation ready", "info");
+            log("Click 'Load YASim WASM' to begin testing", "info");
+        });
+    </script>
+</body>
+</html>
