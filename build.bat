@@ -42,17 +42,20 @@ emcc --version
 :compile
 REM Compile C++ to WASM with new directory structure
 echo Compiling with new directory structure: src/ and src/YASim/...
-emcc src/main.cpp src/ls_matrix.c src/vector_math.c src/flightgear_state.c ^
-     src/YASim/yasim-common.cpp src/YASim/Math.cpp src/YASim/Version.cpp ^
-     src/YASim/RigidBody.cpp src/YASim/Integrator.cpp src/YASim/Atmosphere.cpp ^
+emcc src/main.cpp src/ls_matrix.c src/vector_math.c src/flightgear_state.c src/YASim/wasm_property_system.cpp ^
+     src/YASim/yasim-common.cpp src/YASim/Math.cpp src/YASim/Version.cpp src/YASim/FGFDM.cpp ^
+     src/YASim/RigidBody.cpp src/YASim/Integrator.cpp src/YASim/FGGround.cpp ^
      src/YASim/Surface.cpp src/YASim/Wing.cpp src/YASim/Ground.cpp src/YASim/Gear.cpp ^
-     src/YASim/Propeller.cpp src/YASim/PropEngine.cpp src/YASim/ElectricEngine.cpp ^
+     src/YASim/Propeller.cpp src/YASim/PropEngine.cpp src/YASim/ElectricEngine.cpp src/YASim/YASimAtmosphere.cpp ^
      src/YASim/PistonEngine.cpp src/YASim/TurbineEngine.cpp src/YASim/SimpleJet.cpp ^
      src/YASim/Turbulence.cpp src/YASim/Glue.cpp src/YASim/Hook.cpp src/YASim/Jet.cpp ^
-     src/YASim/Launchbar.cpp ^
+     src/YASim/Launchbar.cpp src/YASim/Rotor.cpp src/YASim/Rotorpart.cpp ^
+     src/YASim/ControlMap.cpp src/YASim/Model.cpp src/YASim/Airplane.cpp  ^
      -o yasim.js ^
      -Isrc -Isrc/YASim ^
-     -O3 -s WASM=1 -s EXPORTED_RUNTIME_METHODS=['ccall','cwrap'] ^
+     -O3 -s WASM=1 ^
+     -s EXPORTED_RUNTIME_METHODS=['ccall','cwrap','UTF8ToString','stringToUTF8','lengthBytesUTF8'] ^
+     -s EXPORTED_FUNCTIONS=['_malloc','_free'] ^
      -s ALLOW_MEMORY_GROWTH=1 -s MODULARIZE=1 ^
      -s EXPORT_NAME="'YasimModule'" -s ASSERTIONS=1 --bind
 

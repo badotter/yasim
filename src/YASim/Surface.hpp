@@ -3,13 +3,14 @@
 
 #include "Version.hpp"
 #include "Math.hpp"
+#include "Wing.hpp"
 
 namespace yasim {
 
-enum FlowRegime {
-    FLOW_SUBSONIC,
-    FLOW_TRANSONIC
-};
+//enum FlowRegime {
+//    FLOW_SUBSONIC,
+//    FLOW_TRANSONIC
+//};
 
 // FIXME: need a "chord" member for calculating moments.  Generic
 // forces act at the center, but "pre-stall" lift acts towards the

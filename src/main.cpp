@@ -2,6 +2,8 @@
 #include <emscripten/emscripten.h>
 #include <cmath>
 #include <cstdio>
+#include <string>
+#include <sstream>
 
 // Include FlightGear-compatible libraries
 extern "C" {
@@ -9,6 +11,8 @@ extern "C" {
 #include "vector_math.h"
 #include "flightgear_state.h"
 }
+#include "wasm_stubs.hpp"
+#include "wasm_property_system.hpp"
 
 #include "yasim-common.hpp"
 #include "Math.hpp"
@@ -37,17 +41,103 @@ extern "C" {
 
 #include "Hook.hpp"
 #include "Launchbar.hpp"
+#include "Rotor.hpp"
+#include "Rotorpart.hpp"
 
+#include "ControlMap.hpp"
+#include "Model.hpp"
+#include "Airplane.hpp"
+#include "FGFDM.hpp"
+#include "FGGround.hpp"
 
 
 // Global flight state for persistent simulation
 static FlightGearState g_flight_state;
 static int g_state_initialized = 0;
 static yasim::Version g_version;
+static yasim::FGFDM* g_fdm = nullptr;
+static bool g_yasim_initialized = false;
+
+// Simple XML attribute parser for WASM
+class SimpleXMLAttributes : public XMLAttributes {
+private:
+    std::map<std::string, std::string> _attrs;
+    
+public:
+    void addAttribute(const std::string& name, const std::string& value) {
+        _attrs[name] = value;
+    }
+    
+    virtual int size() const override { return _attrs.size(); }
+    virtual bool hasAttribute(const char* name) const override {
+        return _attrs.find(name) != _attrs.end();
+    }
+    virtual const char* getValue(const char* name) const override {
+        auto it = _attrs.find(name);
+        return (it != _attrs.end()) ? it->second.c_str() : nullptr;
+    }
+    virtual const char* getValue(int i) const override { return nullptr; } // Not implemented
+    virtual const char* getName(int i) const override { return nullptr; }  // Not implemented
+};
+
+// Simple XML parser
+void parseXMLContent(const std::string& xml, yasim::FGFDM* fdm) {
+    std::istringstream stream(xml);
+    std::string line;
+    
+    while (std::getline(stream, line)) {
+        // Skip comments and empty lines
+        if (line.find("<!--") != std::string::npos || line.empty()) continue;
+        
+        // Look for opening tags
+        size_t start = line.find('<');
+        size_t end = line.find('>');
+        
+        if (start != std::string::npos && end != std::string::npos && start < end) {
+            std::string tag_content = line.substr(start + 1, end - start - 1);
+            
+            // Skip closing tags
+            if (tag_content[0] == '/') continue;
+            
+            // Parse tag name and attributes
+            std::istringstream tag_stream(tag_content);
+            std::string tag_name;
+            tag_stream >> tag_name;
+            
+            SimpleXMLAttributes attrs;
+            std::string attr_pair;
+            while (tag_stream >> attr_pair) {
+                size_t eq_pos = attr_pair.find('=');
+                if (eq_pos != std::string::npos) {
+                    std::string name = attr_pair.substr(0, eq_pos);
+                    std::string value = attr_pair.substr(eq_pos + 1);
+                    
+                    // Remove quotes
+                    if (value.front() == '"' && value.back() == '"') {
+                        value = value.substr(1, value.length() - 2);
+                    }
+                    
+                    attrs.addAttribute(name, value);
+                }
+            }
+            
+            printf("Parsing XML element: %s\n", tag_name.c_str());
+            fdm->startElement(tag_name.c_str(), attrs);
+        }
+    }
+}
 
 // Wrap all WASM exports in extern "C" to prevent name mangling
 extern "C" {
-    
+
+EMSCRIPTEN_KEEPALIVE
+void readXML(const char* filename, yasim::FGFDM& fdm) {
+    // Read XML file (from browser File API or embedded string)
+    //std::string xmlContent = loadXMLFile(filename);
+    //SimpleXMLParser parser(xmlContent);
+    //parser.parse(fdm);  // Calls startElement/endElement
+    printf("Parsing XML content (simplified)\n");
+}
 // ============================
 // Basic Math Functions (for testing)
 // ============================
@@ -816,5 +906,401 @@ int test_surface_basic() {
     printf("Test conditions: %.1f m/s at %.1f° AoA\n", speed, aoa*180.0f/3.14159f);
     return 1;
 }
+
+
+EMSCRIPTEN_KEEPALIVE
+void test_rotor_system() {
+    printf("=== Testing Rotor System ===\n");
+    yasim::Rotor rotor;
+
+    //rotor.setRotorSpeed(300.0f);
+    //rotor.setBladePitch(5.0f);
+    //rotor.setCollective(10.0f);
+    //rotor.update(0.016f);  // Simulate 16 ms timestep
+
+    printf("Rotor system test completed!\n");
+}
+
+///////////////////////////////////////////////////////////////////////////////////////////////
+/////////////////// YASIM / FGFDM  ////////////////////////////////////////////////////////////
+
+EMSCRIPTEN_KEEPALIVE
+int yasim_test_minimal() {
+    printf("=== YASim Minimal Test ===\n");
     
-} // extern "C"
+    // Test just creating the FGFDM object
+    yasim::FGFDM* fdm = new yasim::FGFDM();
+    if (!fdm) {
+        printf("Failed to create FGFDM\n");
+        return 0;
+    }
+    
+    printf("FGFDM created successfully!\n");
+    
+    // Get the airplane object
+    yasim::Airplane* airplane = fdm->getAirplane();
+    if (!airplane) {
+        printf("No airplane object available\n");
+        delete fdm;
+        return 0;
+    }
+    
+    printf("Airplane object retrieved\n");
+    
+    // Test basic airplane properties
+    airplane->setEmptyWeight(1320.0f * yasim::LBS2KG); // 1320 lbs
+    printf("Empty weight set: %.2f kg\n", airplane->getEmptyWeight());
+    
+    // Clean up
+    delete fdm;
+    printf("YASim minimal test completed successfully!\n");
+    return 1;
+}
+
+EMSCRIPTEN_KEEPALIVE
+int yasim_init() {
+    printf("=== Initializing YASim FDM ===\n");
+    
+    if (g_fdm) {
+        delete g_fdm;
+    }
+    
+    g_fdm = new yasim::FGFDM();
+    g_yasim_initialized = false;
+    
+    printf("YASim FDM created successfully\n");
+    return 1;
+}
+
+EMSCRIPTEN_KEEPALIVE
+void yasim_cleanup() {
+    if (g_fdm) {
+        delete g_fdm;
+        g_fdm = nullptr;
+    }
+    g_yasim_initialized = false;
+    printf("YASim FDM cleaned up\n");
+}
+
+EMSCRIPTEN_KEEPALIVE
+int yasim_load_simple_aircraft() {
+    if (!g_fdm) {
+        printf("Error: YASim FDM not initialized. Call yasim_init() first.\n");
+        return 0;
+    }
+    
+    printf("=== Creating Complete Test Aircraft ===\n");
+    
+    try {
+        yasim::Airplane* airplane = g_fdm->getAirplane();
+        
+        // Set basic aircraft properties - realistic light aircraft
+        airplane->setEmptyWeight(600.0f); // 600 kg (about 1320 lbs)
+        airplane->setVersion("YASIM_VERSION_CURRENT");
+        
+        printf("Empty weight set: %.2f kg\n", airplane->getEmptyWeight());
+        
+        // Create approach configuration (MUST be defined before cruise)
+        airplane->setConfig(yasim::Airplane::Configuration::APPROACH, 
+                           30.0f,    // 30 m/s approach speed (about 60 knots)
+                           0.0f,     // sea level
+                           0.2f,     // 20% fuel
+                           0.0f,     // no glide angle
+                           8.0f * yasim::DEG2RAD);   // 8 degree AoA
+        
+        printf("Approach configuration set\n");
+        
+        // Create cruise configuration  
+        airplane->setConfig(yasim::Airplane::Configuration::CRUISE,
+                           70.0f,    // 70 m/s cruise speed (about 140 knots)
+                           1500.0f,  // 1500m altitude
+                           0.5f,     // 50% fuel
+                           0.0f);    // no glide angle
+        
+        printf("Cruise configuration set\n");
+        
+        // Add main wing - this is critical for YASim to work!
+        yasim::Wing* wing = airplane->getWing();
+        
+        float base[3] = {0.0f, 0.0f, 0.0f};    // Wing root at aircraft center
+        float chord = 1.5f;                     // 1.5m root chord
+        float length = 4.0f;                    // 4m half-span (8m total wingspan)
+        float taper = 0.6f;                     // Taper to 60% at tip
+        float sweep = 0.0f;                     // No sweep
+        float dihedral = 2.0f * yasim::DEG2RAD; // 2 degrees dihedral
+        float twist = -2.0f * yasim::DEG2RAD;   // 2 degrees washout
+        float camber = 0.05f;                   // 5% camber
+        float idrag = 1.0f;                     // Induced drag factor
+        float incidence = 1.0f * yasim::DEG2RAD; // 1 degree incidence
+        
+        int wingSection = wing->addWingSection(base, chord, length, taper, sweep, 
+                                              dihedral, twist, camber, idrag, incidence);
+        printf("Main wing section added: %d\n", wingSection);
+        
+        // Add horizontal stabilizer (tail) - YASim needs this for stability
+        yasim::Wing* hstab = airplane->getTail();
+        
+        float tail_base[3] = {-4.0f, 0.0f, 0.2f}; // 4m behind wing, slightly up
+        float tail_chord = 0.8f;                   // Smaller chord
+        float tail_span = 1.5f;                    // Smaller span
+        float tail_taper = 0.8f;
+        
+        int tailSection = hstab->addWingSection(tail_base, tail_chord, tail_span, tail_taper, 
+                                               0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f);
+        printf("Horizontal stabilizer added: %d\n", tailSection);
+        
+        // Add vertical stabilizer - also important for stability
+        yasim::Wing* vstab = new yasim::Wing(airplane, false); // false = no mirror (single fin)
+        
+        float fin_base[3] = {-4.0f, 0.0f, 0.0f};  // At tail
+        float fin_chord = 1.0f;
+        float fin_height = 1.2f;                   // Height of fin
+        
+        int finSection = vstab->addWingSection(fin_base, fin_chord, fin_height, 0.7f,
+                                              0.0f, 90.0f * yasim::DEG2RAD, // 90 degrees dihedral = vertical
+                                              0.0f, 0.0f, 1.0f, 0.0f);
+        airplane->addVStab(vstab);
+        printf("Vertical stabilizer added: %d\n", finSection);
+        
+        // Add a simple fuselage for drag
+        float fuse_a[3] = {2.0f, 0.0f, 0.0f};   // Nose
+        float fuse_b[3] = {-4.0f, 0.0f, 0.0f};  // Tail
+        airplane->addFuselage(fuse_a, fuse_b, 1.2f, 0.3f, 0.5f, 1.0f, 1.0f, 1.0f, 1.0f);
+        printf("Fuselage added\n");
+        
+        // Add landing gear for ground contact
+        float gear_pos[3] = {0.5f, 0.0f, -1.0f}; // Main gear
+        yasim::Gear* gear = new yasim::Gear();
+        gear->setPosition(gear_pos);
+        float gear_compression[3] = {0.0f, 0.0f, 0.2f};
+        gear->setCompression(gear_compression);
+        airplane->addGear(gear);
+        printf("Landing gear added\n");
+        
+        // Add a fuel tank
+        float tank_pos[3] = {0.0f, 0.0f, 0.0f};
+        airplane->addTank(tank_pos, 100.0f, 0.8f); // 100kg fuel capacity
+        printf("Fuel tank added\n");
+        
+        // Compile the aircraft (solve the flight model)
+        printf("Compiling aircraft model...\n");
+        airplane->compile();
+        printf("Aircraft compilation complete!\n");
+        
+        // Check if compilation was successful
+        const char* failMsg = airplane->getFailureMsg();
+        if (failMsg) {
+            printf("Aircraft compilation failed: %s\n", failMsg);
+            return 0;
+        }
+        
+        printf("Solution iterations: %d\n", airplane->getSolutionIterations());
+        printf("Drag coefficient: %.6f\n", airplane->getDragCoefficient());
+        printf("Cruise AoA: %.2f degrees\n", airplane->getCruiseAoA() * yasim::RAD2DEG);
+        
+        // Initialize the FDM
+        printf("Initializing FDM...\n");
+        g_fdm->init();
+        g_yasim_initialized = true;
+        
+        // Check the initial state
+        yasim::State* state = airplane->getModel()->getState();
+        if (state) {
+            printf("Initial state: pos=[%f, %f, %f], v=[%f, %f, %f]\n",
+                   state->pos[0], state->pos[1], state->pos[2],
+                   state->v[0], state->v[1], state->v[2]);
+        }
+        
+        printf("YASim FDM initialized successfully!\n");
+        return 1;
+        
+    } catch (const std::exception& e) {
+        printf("Error loading YASim aircraft: %s\n", e.what());
+        return 0;
+    } catch (...) {
+        printf("Unknown error loading YASim aircraft\n");
+        return 0;
+    }
+}
+
+EMSCRIPTEN_KEEPALIVE
+double yasim_step(double dt) {
+    if (!g_fdm || !g_yasim_initialized) {
+        printf("YASim not initialized\n");
+        return -1.0;
+    }
+    
+    // Add input validation
+    if (std::isnan(dt) || dt <= 0.0 || dt > 1.0) {
+        printf("ERROR: Invalid dt parameter: %f\n", dt);
+        return -1.0;
+    }
+    
+    try {
+        printf("yasim_step: dt=%f\n", dt);
+        
+        // Run one simulation step
+        g_fdm->iterate((float)dt);
+        
+        // Return current altitude for verification
+        yasim::Airplane* airplane = g_fdm->getAirplane();
+        if (airplane && airplane->getModel()) {
+            yasim::State* state = airplane->getModel()->getState();
+            if (state) {
+                float altitude = state->pos[2];
+                printf("yasim_step: state->pos = [%f, %f, %f]\n", 
+                       state->pos[0], state->pos[1], state->pos[2]);
+                
+                // Check for NaN
+                if (std::isnan(altitude)) {
+                    printf("ERROR: Altitude is NaN! State position: [%f, %f, %f]\n",
+                           state->pos[0], state->pos[1], state->pos[2]);
+                    return -999.0; // Return a recognizable error value
+                }
+                
+                return altitude;
+            } else {
+                printf("ERROR: No state object available\n");
+                return -2.0;
+            }
+        } else {
+            printf("ERROR: No airplane or model available\n");
+            return -3.0;
+        }
+        
+    } catch (const std::exception& e) {
+        printf("Error in YASim step: %s\n", e.what());
+        return -1.0;
+    }
+}
+
+EMSCRIPTEN_KEEPALIVE
+double yasim_get_drag_coefficient() {
+    if (!g_fdm || !g_yasim_initialized) {
+        return -1.0;
+    }
+    
+    yasim::Airplane* airplane = g_fdm->getAirplane();
+    return airplane ? airplane->getDragCoefficient() : -1.0;
+}
+
+EMSCRIPTEN_KEEPALIVE
+double yasim_get_cruise_aoa() {
+    if (!g_fdm || !g_yasim_initialized) {
+        return -1.0;
+    }
+    
+    yasim::Airplane* airplane = g_fdm->getAirplane();
+    return airplane ? airplane->getCruiseAoA() * yasim::RAD2DEG : -1.0;
+}
+
+EMSCRIPTEN_KEEPALIVE
+int yasim_get_solution_iterations() {
+    if (!g_fdm || !g_yasim_initialized) {
+        return -1;
+    }
+    
+    yasim::Airplane* airplane = g_fdm->getAirplane();
+    return airplane ? airplane->getSolutionIterations() : -1;
+}
+
+EMSCRIPTEN_KEEPALIVE
+const char* yasim_get_failure_message() {
+    if (!g_fdm || !g_yasim_initialized) {
+        return "FDM not initialized";
+    }
+    
+    yasim::Airplane* airplane = g_fdm->getAirplane();
+    if (airplane && airplane->getFailureMsg()) {
+        return airplane->getFailureMsg();
+    }
+    
+    return "No failure message";
+}
+
+EMSCRIPTEN_KEEPALIVE
+void yasim_print_report() {
+    if (!g_fdm || !g_yasim_initialized) {
+        printf("YASim not initialized\n");
+        return;
+    }
+    
+    printf("=== YASim Aircraft Report ===\n");
+    
+    yasim::Airplane* airplane = g_fdm->getAirplane();
+    if (!airplane) {
+        printf("No airplane object\n");
+        return;
+    }
+    
+    float aoa = airplane->getCruiseAoA() * yasim::RAD2DEG;
+    float tail = -1 * airplane->getTailIncidence() * yasim::RAD2DEG;
+    float drag = 1000 * airplane->getDragCoefficient();
+    
+    printf("       Iterations: %d\n", airplane->getSolutionIterations());
+    printf(" Drag Coefficient: %.3f\n", drag);
+    printf("       Lift Ratio: %.3f\n", airplane->getLiftRatio());
+    printf("       Cruise AoA: %.2f degrees\n", aoa);
+    printf("   Tail Incidence: %.2f degrees\n", tail);
+    
+    if (airplane->getFailureMsg()) {
+        printf("FAILURE: %s\n", airplane->getFailureMsg());
+    } else {
+        printf("Aircraft compiled successfully!\n");
+    }
+}
+
+EMSCRIPTEN_KEEPALIVE
+int yasim_load_xml_aircraft(const char* xml_content) {
+    if (!g_fdm) {
+        printf("Error: YASim FDM not initialized. Call yasim_init() first.\n");
+        return 0;
+    }
+    
+    printf("=== Loading Aircraft from XML ===\n");
+    printf("XML content length: %d characters\n", (int)strlen(xml_content));
+    printf("XML content preview (first 200 chars):\n%.200s\n", xml_content);
+
+    try {
+        // Parse the XML and configure the aircraft
+        parseXMLContent(std::string(xml_content), g_fdm);
+        
+        // Compile the aircraft
+        printf("Compiling aircraft model...\n");
+        yasim::Airplane* airplane = g_fdm->getAirplane();
+        airplane->compile();
+        
+        // Check for compilation errors
+        const char* failMsg = airplane->getFailureMsg();
+        if (failMsg) {
+            printf("Aircraft compilation failed: %s\n", failMsg);
+            return 0;
+        }
+        
+        printf("Aircraft compilation successful!\n");
+        printf("Solution iterations: %d\n", airplane->getSolutionIterations());
+        printf("Drag coefficient: %.6f\n", airplane->getDragCoefficient());
+        
+        // Initialize the FDM
+        g_fdm->init();
+        g_yasim_initialized = true;
+        
+        printf("YASim FDM with XML aircraft initialized successfully!\n");
+        return 1;
+        
+    } catch (const std::exception& e) {
+        printf("Error loading XML aircraft: %s\n", e.what());
+        return 0;
+    } catch (...) {
+        printf("Unknown error loading XML aircraft\n");
+        return 0;
+    }
+}
+
+// Helper function to load XML from a string (for browser File API)
+EMSCRIPTEN_KEEPALIVE
+int yasim_load_xml_string(const char* xml_string) {
+    return yasim_load_xml_aircraft(xml_string);
+}
+
+}

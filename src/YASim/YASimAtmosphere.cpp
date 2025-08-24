@@ -148,7 +148,7 @@ float Atmosphere::speedFromVCAS(float vcas, float pressure, float temp)
     float rho0 = getStdDensity(0);
 
     float tmp = (vcas*vcas)/(7*p0/rho0) + 1;
-    float cp = ((Math::pow(tmp,(7/2.)))-1)/(pressure/p0) + 1;
+    float cp = ((Math::pow(tmp,(7/2.))-1)/(pressure/p0)) + 1;
 
     float m2 = (Math::pow(cp,(1/3.5))-1)/0.2;
     float vtas= speedFromMach(Math::sqrt(m2), temp);

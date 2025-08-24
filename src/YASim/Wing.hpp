@@ -5,10 +5,12 @@
 #include "Vector.hpp"
 #include "Version.hpp"
 #include "Math.hpp"
+#include "wasm_property_system.hpp"
 
 namespace yasim {
 
 class Surface;
+class Model;
 
 struct FlapParams {
     float start {0};
@@ -39,12 +41,14 @@ enum WingFlaps {
     WING_SLAT,
 };
 
-//enum FlowRegime {
-//    FLOW_SUBSONIC,
-//    FLOW_TRANSONIC
-//};
+enum FlowRegime {
+    FLOW_SUBSONIC,
+    FLOW_TRANSONIC
+};
 
 class Wing {
+    SGPropertyNode_ptr _wingN {nullptr};
+    
     struct SurfRec { 
         Surface* surface; 
         float weight; 
@@ -71,7 +75,7 @@ class Wing {
         float _dragScale {1};
         float _liftRatio {1};
 
-        FlapParams _flapParams[4]; // 4 = sizeof(WingFlaps)
+        FlapParams _flapParams[sizeof(WingFlaps)];
 
         // calculated from above
         float _orient[9];
@@ -85,7 +89,7 @@ class Wing {
         /// all SurfRec of this wing
         Vector _surfs;      
         /// surfaces having a certain type of flap (flap, slat, spoiler)
-        Vector _flapSurfs[4]; // 4 = sizeof(WingFlaps)
+        Vector _flapSurfs[sizeof(WingFlaps)];
         
         void calculateGeometry();
         void calculateWingCoordinateSystem();
@@ -127,57 +131,88 @@ class Wing {
     Vector _sections;
     // midpoint (not leading edge!) of wing root chord
     float _base[3] {0,0,0};
-    // midpoint (not leading edge!) of wing tip chord
-    float _tip[3] {0,0,0}; 
-    float _wingSpan {0};
+    // midpoint (not leading edge!) of wing tip
+    float _tip[3] {0,0,0};
     float _netSpan {0};
-    float _aspectRatio {1};
+    float _wingSpan {0};
+    float _area {0};
+    float _aspectRatio {0};
     float _meanChord {0};
     Chord _mac;
-    float _area {0};
+    float _taper {1.0f};
+    float _incidence {0};
+    float _incidenceMin {INCIDENCE_MIN};
+    float _incidenceMax {INCIDENCE_MAX};
+    float _weight {0};
     float _sweepLEMin {0};
     float _sweepLEMax {0};
-
     FlowRegime _flow {FLOW_SUBSONIC};
-    float _Mcrit {0.7f}; 
+    float _Mcrit {1.0f};
+    
 
+    //-- private methods
+    //copy float[3] to chord x,y,z
+    static Chord _float2chord(float* pos, float lenght = 0);
+    //copy chord x,y,z to float[3]
+    static void _chord2float(Chord c, float* pos);
+    void _interp(const float* v1, const float* v2, const float frac, float* out);
+    void _writeInfoToProptree();
+    Chord _weightedMeanChord(Chord a, float wa, Chord b, float wb);
+    
 public:
-    Wing(Version* version, bool mirror=true);
+    Wing(Version* ver, bool mirror);
     ~Wing();
 
-    // Do not call this method twice!
-    void compile();
-
-    void multiplyLiftRatio(float factor);
-    void setDragScale(float scale);
-    void setLiftRatio(float ratio);
-
     int addWingSection(float* base, float chord, float wingLength, 
-                      float taper = 1, float sweep = 0, float dihedral = 0,
-                      float twist = 0, float camber = 0, float idrag = 1,
-                      float incidence = 0);
+        float taper = 1, float sweep = 0, float dihedral = 0, float twist = 0, 
+        float camber = 0, float idrag = 1, float incidence = 0);
 
-    void setFlapParams(WingFlaps f, float start, float end, float lift, float drag);
-    void setStallParams(int section, StallParams sp);
-    void setFlowRegime(FlowRegime flow) { _flow = flow; }
-    void setCriticalMachNumber(float mcrit) { _Mcrit = mcrit; }
-
-    // valid only after Wing::compile() was called
-    float getWingSpan() const { return _wingSpan; }
-    float getArea() const { return _area; }
-    float getAspectRatio() const { return _aspectRatio; }
-    float getMeanChord() const { return _meanChord; }
-    Chord getMAC() const { return _mac; }
-
-    int numSections() const { return _sections.size(); }
-    int numSurfaces() const;
-    Surface* getSurface(int section, int surface);
+    void setFlapParams(int section, WingFlaps type, FlapParams fp);
+    void setSectionDrag(int section, float pdrag);
+    void setSectionStallParams(int section, StallParams sp);
     
-private:
-    Chord _float2chord(float* pos, float length);
-    void _chord2float(const Chord& c, float* pos);
-    void _interp(const float* v1, const float* v2, const float frac, float* out);
-    Chord _weightedMeanChord(const Chord& c1, float area1, const Chord& c2, float area2);
+    // Compile the thing into a bunch of Surface objects
+    void compile();
+    void multiplyLiftRatio(float factor);
+    void multiplyDragCoefficient(float factor);
+    // setIncidence used to rotate (trim) the hstab
+    bool setIncidence(float incidence);
+    // limits for setIncidence
+    void setIncidenceMin(float min) { _incidenceMin = min; };
+    void setIncidenceMax(float max) { _incidenceMax = max; };
+    float getIncidenceMin() const { return _incidenceMin; };
+    float getIncidenceMax() const { return _incidenceMax; };
+    void setFlowRegime(FlowRegime flow) { _flow = flow; };
+    void setCriticalMachNumber(float m) { _Mcrit = m; };
+    // write mass (= _weight * scale) to property tree
+    void weight2mass(float scale);
+    
+    bool isMirrored() const { return _mirror; };
+    void getBase(float* base) const { Math::set3(_base, base); };
+    void getTip(float* tip) const { Math::set3(_tip, tip); };
+    float getSpan() const { return _wingSpan; };
+    float getTaper() const { return _taper; };
+    float getArea() const;
+    float getAspectRatio() const { return _aspectRatio; };
+    float getSMC() const { return _meanChord; };
+    float getMACLength() const { return _mac.length; }; // get length of MAC
+    float getMACx() const { return _mac.x; }; // get x-coord of MAC leading edge 
+    float getMACy() const { return _mac.y; }; // get y-coord of MAC leading edge 
+    float getMACz() const { return _mac.z; }; // get z-coord of MAC leading edge 
+    float getSweepLEMin() const { return _sweepLEMin; }; //min sweep angle of leading edge
+    float getSweepLEMax() const { return _sweepLEMax; }; //max sweep angle of leading edge
+    FlowRegime getFlowRegime() const { return _flow; };
+    
+    float getCriticalMachNumber() const { return _Mcrit; };   
+//-----------------------------    
+    // propergate the control axes value for the sub-surfaces
+    void setFlapPos(WingFlaps type, float lval, float rval = 0);
+    void setFlapEffectiveness(WingFlaps f, float lval);
+    /// base node for exporting data of this wing to property tree
+    void setPropertyNode(SGPropertyNode_ptr n) { _wingN = n; };
+    float updateModel(Model* model);
+    /// for YASim CLI tool
+    void  printSectionInfo();
 };
 
 }; // namespace yasim

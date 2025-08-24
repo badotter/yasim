@@ -1,3 +1,5 @@
+
+#include "yasim-common.hpp"
 #include "Surface.hpp"
 #include <cstdio>
 #include <vector>
@@ -11,7 +13,7 @@ static std::vector<float> pg_coefficients = {
     4.0f, -12.67f, 21.34f, -18.34f, 6.47f
 };
 
-static const float YASIM_PI = 3.14159265358979323846f;
+//static const float YASIM_PI = 3.14159265358979323846f;
 
 Surface::Surface(Version* version, const float* pos, float c0) : _version(version)
 {

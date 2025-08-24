@@ -160,8 +160,9 @@ public:
     virtual void endElement(const char* name) = 0;
     virtual ~XMLVisitor() {}
 };
-
+class WASMPropertyNode;
 // Minimal property node for WASM
+/*
 class WASMPropertyNode {
 private:
     std::string _name;
@@ -202,17 +203,17 @@ public:
         snprintf(buf, sizeof(buf), "%s[%d]", name, index);
         return getChild(std::string(buf), create);
     }
-};
+};*/
 
 // Global property functions for WASM compatibility
-WASMPropertyNode* fgGetNode(const char* path, bool create = false);
-WASMPropertyNode* fgGetNode(const char* path, int index, bool create = false);
+WASMPropertyNode* fgGetNode(const char* path, bool create);
+WASMPropertyNode* fgGetNode(const char* path, int index, bool create);
 bool fgSetDouble(const char* name, double value);
 bool fgSetFloat(const char* name, float value);  
 bool fgSetBool(const char* name, bool value);
 bool fgSetString(const char* name, const char* value);
-double fgGetDouble(const char* name, double def = 0.0);
-float fgGetFloat(const char* name, float def = 0.0f);
-bool fgGetBool(const char* name, bool def = false);
+double fgGetDouble(const char* name, double def);
+float fgGetFloat(const char* name, float def);
+bool fgGetBool(const char* name, bool def);
 
 #endif // WASM_STUBS_HPP

@@ -9,6 +9,12 @@
 #include <cstdio>
 #include <emscripten/emscripten.h>
 
+// Forward declare for typedef
+class WASMPropertyNode;
+
+// Smart pointer typedef for compatibility
+typedef std::shared_ptr<WASMPropertyNode> SGPropertyNode_ptr;
+
 class WASMPropertyNode {
 private:
     std::string _name;
@@ -57,7 +63,7 @@ public:
         _value = 0.0; // String values don't have numeric representation
     }
     
-    // Tree navigation
+    // Tree navigation - raw pointer versions
     WASMPropertyNode* getChild(const char* name, bool create = false) {
         return getChild(std::string(name), create);
     }
@@ -80,6 +86,14 @@ public:
         return getChild(indexed_name, create);
     }
     
+    // SimGear compatibility: 3-parameter getChild returns shared_ptr
+    SGPropertyNode_ptr getChild(const char* name, int index, int always_create) {
+        // Third parameter is always 1 (true) in SimGear calls
+        bool create = (always_create != 0);
+        WASMPropertyNode* raw = getChild(name, index, create);
+        return raw ? SGPropertyNode_ptr(raw, [](WASMPropertyNode*){}) : nullptr;
+    }
+    
     WASMPropertyNode* getNode(const char* path, bool create = false) {
         return getNode(std::string(path), create);
     }
@@ -97,6 +111,15 @@ public:
         
         WASMPropertyNode* child = getChild(first, create);
         return child ? child->getNode(rest, create) : nullptr;
+    }
+    
+    // SimGear-compatible shared_ptr methods 
+    // These create non-owning shared_ptr wrappers around existing nodes
+    SGPropertyNode_ptr getNode(const char* path, int index, bool create = false) {
+        char buf[512];
+        snprintf(buf, sizeof(buf), "%s[%d]", path, index);
+        WASMPropertyNode* raw = getNode(buf, create);
+        return raw ? SGPropertyNode_ptr(raw, [](WASMPropertyNode*){}) : nullptr;
     }
     
     // Aliases for compatibility
@@ -122,9 +145,6 @@ public:
     }
 };
 
-// Smart pointer typedef for compatibility
-typedef std::shared_ptr<WASMPropertyNode> SGPropertyNode_ptr;
-
 // Global property tree
 class WASMPropertyTree {
 private:
@@ -143,7 +163,7 @@ public:
     }
 };
 
-// Global functions for FlightGear compatibility
+// Global functions for FlightGear compatibility - return raw pointers
 inline WASMPropertyNode* fgGetNode(const char* path, bool create = false) {
     if (!path || path[0] != '/') return nullptr;
     return WASMPropertyTree::getRoot()->getNode(path + 1, create); // Skip leading /
@@ -153,6 +173,17 @@ inline WASMPropertyNode* fgGetNode(const char* path, int index, bool create = fa
     char buf[512];
     snprintf(buf, sizeof(buf), "%s[%d]", path, index);
     return fgGetNode(buf, create);
+}
+
+// Global functions that return shared_ptr for compatibility
+inline SGPropertyNode_ptr fgGetNodePtr(const char* path, bool create = false) {
+    WASMPropertyNode* raw = fgGetNode(path, create);
+    return raw ? SGPropertyNode_ptr(raw, [](WASMPropertyNode*){}) : nullptr;
+}
+
+inline SGPropertyNode_ptr fgGetNodePtr(const char* path, int index, bool create = false) {
+    WASMPropertyNode* raw = fgGetNode(path, index, create);
+    return raw ? SGPropertyNode_ptr(raw, [](WASMPropertyNode*){}) : nullptr;
 }
 
 inline bool fgSetDouble(const char* name, double value) {
@@ -200,6 +231,7 @@ inline bool fgGetBool(const char* name, bool def = false) {
     return node ? node->getBoolValue() : def;
 }
 
+/*
 // WASM exports for JavaScript access
 extern "C" {
     EMSCRIPTEN_KEEPALIVE
@@ -236,5 +268,5 @@ extern "C" {
 
 // Static initialization
 std::unique_ptr<WASMPropertyNode> WASMPropertyTree::_root = nullptr;
-
+*/
 #endif // WASM_PROPERTY_SYSTEM_HPP

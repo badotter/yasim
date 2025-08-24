@@ -85,9 +85,9 @@ private:
     void parsePropeller(const XMLAttributes* a);
     void parseThruster(const XMLAttributes* a);
     void parseJet(const XMLAttributes* a);
-    void parseHitch(const XMLAttributes* a);
-    void parseTow(const XMLAttributes* a);
-    void parseWinch(const XMLAttributes* a);
+    //void parseHitch(const XMLAttributes* a);
+    //void parseTow(const XMLAttributes* a);
+    //void parseWinch(const XMLAttributes* a);
     void parseGear(const XMLAttributes* a);
     void parseHook(const XMLAttributes* a);
     void parseLaunchbar(const XMLAttributes* a);
@@ -131,8 +131,9 @@ private:
     void* _currObj;
     int _wingSection;
     Airplane::Configuration _airplaneCfg;
-    int _xml_depth;
-    int _xml_last_control_depth;
+    int _nextEngine {0};
+    int _xml_depth {0};
+    int _xml_last_control_depth {0};
     
     // All the FlightGear property nodes - now using WASM property system
     class FuelProps {

@@ -17,7 +17,7 @@
 #include "Surface.hpp"
 #include "Rotor.hpp"
 #include "Rotorpart.hpp"
-#include "Hitch.hpp"
+//#include "Hitch.hpp"
 #include "Glue.hpp"
 #include "Ground.hpp"
 
@@ -58,21 +58,23 @@ Model::Model(Airplane* parent) : _parent(parent)
 
     _ground_cb = new Ground();
 
-    _modelN = fgGetNode("/fdm/yasim/forces", true);
-    _fAeroXN = _modelN->getNode("f-x-drag", true);
-    _fAeroYN = _modelN->getNode("f-y-side", true);
-    _fAeroZN = _modelN->getNode("f-z-lift", true);
-    _fGravXN = _modelN->getNode("gravity-x", true);
-    _fGravYN = _modelN->getNode("gravity-y", true);
-    _fGravZN = _modelN->getNode("gravity-z", true);
-    _fSumXN = _modelN->getNode("f-sum-x", true);
-    _fSumYN = _modelN->getNode("f-sum-y", true);
-    _fSumZN = _modelN->getNode("f-sum-z", true);
-    
-    _gefxN = fgGetNode("/fdm/yasim/debug/ground-effect/ge-f-x", true);
-    _gefyN = fgGetNode("/fdm/yasim/debug/ground-effect/ge-f-y", true);
-    _gefzN = fgGetNode("/fdm/yasim/debug/ground-effect/ge-f-z", true);
-    _wgdistN = fgGetNode("/fdm/yasim/debug/ground-effect/wing-gnd-dist", true);
+    _modelN = SGPropertyNode_ptr(fgGetNode("/fdm/yasim/forces", true), [](WASMPropertyNode*){});
+    //_fAeroXN = _modelN->getNode("f-x-drag", true);
+    _fAeroXN = SGPropertyNode_ptr(_modelN->getNode("f-x-drag", true), [](WASMPropertyNode*){});
+    _fAeroYN = SGPropertyNode_ptr(_modelN->getNode("f-y-side", true), [](WASMPropertyNode*){});
+    _fAeroZN = SGPropertyNode_ptr(_modelN->getNode("f-z-lift", true), [](WASMPropertyNode*){});
+    _fGravXN = SGPropertyNode_ptr(_modelN->getNode("gravity-x", true), [](WASMPropertyNode*){});
+    _fGravYN = SGPropertyNode_ptr(_modelN->getNode("gravity-y", true), [](WASMPropertyNode*){});
+    _fGravZN = SGPropertyNode_ptr(_modelN->getNode("gravity-z", true), [](WASMPropertyNode*){});
+    _fSumXN = SGPropertyNode_ptr(_modelN->getNode("f-sum-x", true), [](WASMPropertyNode*){});
+    _fSumYN = SGPropertyNode_ptr(_modelN->getNode("f-sum-y", true), [](WASMPropertyNode*){});
+    _fSumZN = SGPropertyNode_ptr(_modelN->getNode("f-sum-z", true), [](WASMPropertyNode*){});
+
+    //_gefxN = fgGetNode("/fdm/yasim/debug/ground-effect/ge-f-x", true);
+    _gefxN = SGPropertyNode_ptr(fgGetNode("/fdm/yasim/debug/ground-effect/ge-f-x", true), [](WASMPropertyNode*){});
+    _gefyN = SGPropertyNode_ptr(fgGetNode("/fdm/yasim/debug/ground-effect/ge-f-y", true), [](WASMPropertyNode*){});
+    _gefzN = SGPropertyNode_ptr(fgGetNode("/fdm/yasim/debug/ground-effect/ge-f-z", true), [](WASMPropertyNode*){});
+    _wgdistN = SGPropertyNode_ptr(fgGetNode("/fdm/yasim/debug/ground-effect/wing-gnd-dist", true), [](WASMPropertyNode*){});
 }
 
 Model::~Model()
@@ -81,8 +83,8 @@ Model::~Model()
     delete _ground_cb;
     delete _hook;
     delete _launchbar;
-    for(int i=0; i<_hitches.size();i++)
-        delete (Hitch*)_hitches.get(i);
+    //for(int i=0; i<_hitches.size();i++)
+    //    delete (Hitch*)_hitches.get(i);
 
 }
 
@@ -138,10 +140,10 @@ void Model::initIteration()
         g->integrate(_integrator.getInterval());
     }
 
-    for(int i=0; i<_hitches.size(); i++) {
-        Hitch* h = (Hitch*)_hitches.get(i);
-        h->integrate(_integrator.getInterval());
-    }
+    //for(int i=0; i<_hitches.size(); i++) {
+    //    Hitch* h = (Hitch*)_hitches.get(i);
+    //    h->integrate(_integrator.getInterval());
+    //}
 }
 
 // This function initializes some variables for the rotor calculation
@@ -208,7 +210,7 @@ void Model::updateGround(State* s)
         // Transform the local coordinates of the contact point to
         // global coordinates.
         double pt[3];
-        s->posLocalToGlobal(pos, pt);
+        s->posLocalToGlobal((double *)pos, pt);
 
         // Ask for the ground plane in the global coordinate system
         double global_ground[4];
@@ -218,6 +220,7 @@ void Model::updateGround(State* s)
         g->setGlobalGround(global_ground, global_vel, pt[0], pt[1], material, body);
     }
 
+    /*
     for(i=0; i<_hitches.size(); i++) {
         Hitch* h = (Hitch*)_hitches.get(i);
 
@@ -235,7 +238,7 @@ void Model::updateGround(State* s)
         float global_vel[3];
         _ground_cb->getGroundPlane(pt, global_ground, global_vel, body);
         h->setGlobalGround(global_ground, global_vel);
-    }
+    }*/
 
     for(i=0; i<_rotorgear.getRotors()->size(); i++) {
         Rotor* r = (Rotor*)_rotorgear.getRotors()->get(i);
@@ -419,13 +422,14 @@ void Model::calcForces(State* s)
     }
 
     // The hitches
+    /*
     for(i=0; i<_hitches.size(); i++) {
         float force[3], contact[3];
         Hitch* h = (Hitch*)_hitches.get(i);
         h->calcForce(_ground_cb,&_body, s);
         h->getForce(force, contact);
         _body.addForce(contact, force);
-    }
+    }*/
 }
 void Model::newState(State* s)
 {

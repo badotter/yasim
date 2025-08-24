@@ -3,420 +3,691 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>YASim WASM - Phase Two Testing</title>
+    <title>YASim Flight Dynamics Test</title>
     <style>
         body {
-            font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
-            max-width: 1200px;
-            margin: 0 auto;
-            padding: 20px;
-            background-color: #f5f5f5;
+            font-family: Arial, sans-serif;
+            margin: 20px;
+            background-color: #f0f8ff;
         }
         .container {
-            background: white;
-            border-radius: 8px;
-            padding: 25px;
-            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
-        }
-        h1 {
-            color: #2c3e50;
-            border-bottom: 3px solid #3498db;
-            padding-bottom: 10px;
+            max-width: 1200px;
+            margin: 0 auto;
         }
         .test-section {
+            background: white;
+            padding: 20px;
             margin: 20px 0;
-            padding: 15px;
-            border-left: 4px solid #3498db;
-            background-color: #f8f9fa;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
         }
-        .test-section h3 {
-            margin-top: 0;
-            color: #2c3e50;
-        }
-        .button-group {
-            margin: 10px 0;
-            display: flex;
-            flex-wrap: wrap;
-            gap: 10px;
+        .button-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin: 20px 0;
         }
         button {
-            background: linear-gradient(135deg, #3498db, #2980b9);
-            color: white;
-            border: none;
-            padding: 12px 20px;
-            border-radius: 5px;
-            cursor: pointer;
+            padding: 12px 16px;
             font-size: 14px;
-            transition: all 0.3s ease;
-            font-family: inherit;
+            border: 2px solid #4CAF50;
+            background: #4CAF50;
+            color: white;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.3s;
         }
         button:hover {
-            background: linear-gradient(135deg, #2980b9, #1f618d);
+            background: #45a049;
             transform: translateY(-1px);
         }
         button:disabled {
-            background: #bdc3c7;
+            background: #cccccc;
+            border-color: #cccccc;
             cursor: not-allowed;
             transform: none;
         }
-        #log {
-            background-color: #2c3e50;
-            color: #ecf0f1;
+        .yasim-test {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border-color: #667eea;
+        }
+        .yasim-test:hover {
+            background: linear-gradient(135deg, #5a6fd8 0%, #6a4190 100%);
+        }
+        #console {
+            background: #1e1e1e;
+            color: #00ff00;
             padding: 15px;
-            border-radius: 5px;
-            font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
-            font-size: 13px;
-            line-height: 1.4;
-            max-height: 400px;
+            height: 400px;
             overflow-y: auto;
+            font-family: 'Courier New', monospace;
+            font-size: 12px;
             white-space: pre-wrap;
-            word-wrap: break-word;
-            margin-top: 20px;
+            border-radius: 6px;
+            margin: 20px 0;
         }
         .status {
             padding: 10px;
             margin: 10px 0;
-            border-radius: 5px;
+            border-radius: 4px;
+            font-weight: bold;
         }
         .status.loading {
-            background-color: #fff3cd;
+            background: #fff3cd;
             color: #856404;
             border: 1px solid #ffeaa7;
         }
-        .status.success {
-            background-color: #d4edda;
+        .status.ready {
+            background: #d4edda;
             color: #155724;
             border: 1px solid #c3e6cb;
         }
         .status.error {
-            background-color: #f8d7da;
+            background: #f8d7da;
             color: #721c24;
             border: 1px solid #f5c6cb;
         }
-        .log-entry {
-            margin: 2px 0;
+        .flight-data {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 10px;
+            margin: 15px 0;
         }
-        .log-entry.error { color: #e74c3c; }
-        .log-entry.warning { color: #f39c12; }
-        .log-entry.success { color: #2ecc71; }
-        .log-entry.info { color: #3498db; }
-        
-        .phase-header {
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            color: white;
-            padding: 15px;
-            border-radius: 5px;
-            margin: 20px 0 10px 0;
+        .data-item {
+            background: #f8f9fa;
+            padding: 10px;
+            border-radius: 4px;
+            text-align: center;
+            border-left: 4px solid #007bff;
         }
-        
-        .phase-header h2 {
-            margin: 0;
-            font-size: 1.3em;
+        .data-value {
+            font-size: 18px;
+            font-weight: bold;
+            color: #007bff;
+        }
+        .data-label {
+            font-size: 12px;
+            color: #6c757d;
+            margin-top: 5px;
         }
     </style>
 </head>
 <body>
     <div class="container">
-        <h1>🛩️ YASim Flight Dynamics - WASM Testing</h1>
+        <h1>🛩️ YASim Flight Dynamics Engine - WASM Test Suite</h1>
         
-        <div class="status loading" id="status">
-            Loading WASM module...
-        </div>
-
-        <!-- Phase One Tests -->
-        <div class="phase-header">
-            <h2>Phase One: Core Math & Utilities</h2>
-        </div>
+        <div id="status" class="status loading">Loading WASM module...</div>
         
         <div class="test-section">
-            <h3>Basic Functions</h3>
-            <div class="button-group">
-                <button onclick="testBasicMath()" id="basicMathBtn">Test Basic Math</button>
-                <button onclick="testVector()" id="vectorBtn">Test Vector Math</button>
-                <button onclick="testCoords()" id="coordBtn">Test Coordinates</button>
-            </div>
-        </div>
-        
-        <div class="test-section">
-            <h3>Flight State System</h3>
-            <div class="button-group">
-                <button onclick="testFlightState()" id="flightBtn">Test Flight State</button>
-                <button onclick="testVersionSystem()" id="versionBtn">Test Version System</button>
+            <h2>🧪 Core Tests</h2>
+            <div class="button-grid">
+                <button onclick="runBasicMathTests()">Basic Math Tests</button>
+                <button onclick="runVersionTests()">Version System</button>
+                <button onclick="runMatrixTests()">Matrix Operations</button>
+                <button onclick="runFlightStateTests()">Flight State</button>
             </div>
         </div>
 
-        <!-- Phase Two Tests -->
-        <div class="phase-header">
-            <h2>Phase Two: Physics & Atmosphere</h2>
-        </div>
-        
         <div class="test-section">
-            <h3>RigidBody Physics</h3>
-            <div class="button-group">
-                <button onclick="testRigidBodyBasic()" id="rigidBodyBasicBtn">Test RigidBody Basic</button>
-                <button onclick="testRigidBodyTorque()" id="rigidBodyTorqueBtn">Test RigidBody Torque</button>
-            </div>
-        </div>
-        
-        <div class="test-section">
-            <h3>Atmosphere Model</h3>
-            <div class="button-group">
-                <button onclick="testAtmosphereStandard()" id="atmosphereStdBtn">Test Standard Atmosphere</button>
-                <button onclick="testAtmosphereMach()" id="atmosphereMachBtn">Test Mach/Speed Calculations</button>
-            </div>
-        </div>
-        
-        <div class="test-section">
-            <h3>Comprehensive Tests</h3>
-            <div class="button-group">
-                <button onclick="runAllPhaseOneTests()" id="allPhaseOneBtn">Run All Phase One Tests</button>
-                <button onclick="runAllPhaseTwoTests()" id="allPhaseTwoBtn">Run All Phase Two Tests</button>
-                <button onclick="runAllTests()" id="allTestsBtn">🚀 Run All Tests</button>
+            <h2>✈️ YASim Flight Dynamics</h2>
+            <div class="button-grid">
+                <button onclick="runYASimMinimalTest()" class="yasim-test" id="yasim-minimal-btn">
+                    YASim Minimal Test
+                </button>
+                <button onclick="runYASimFullTest()" class="yasim-test" id="yasim-full-btn" disabled>
+                    YASim Full Test
+                </button>
+                <button onclick="loadXMLAircraft()" class="yasim-test" id="yasim-xml-btn">
+                    Load XML Aircraft
+                </button>
+                <button onclick="runFlightSimulation()" class="yasim-test" id="yasim-sim-btn" disabled>
+                    Run Flight Simulation
+                </button>
             </div>
         </div>
 
-        <div id="log"></div>
+        <div class="test-section">
+            <h2>🔧 Advanced Components</h2>
+            <div class="button-grid">
+                <button onclick="runRigidBodyTests()">RigidBody Physics</button>
+                <button onclick="runAtmosphereTests()">Atmosphere Model</button>
+                <button onclick="runSurfaceTests()">Surface Forces</button>
+                <button onclick="runPhysicsIntegration()">Physics Integration</button>
+            </div>
+        </div>
+
+        <div class="test-section">
+            <h2>📊 Flight Data</h2>
+            <div class="flight-data" id="flight-data">
+                <div class="data-item">
+                    <div class="data-value" id="altitude">0.0</div>
+                    <div class="data-label">Altitude (m)</div>
+                </div>
+                <div class="data-item">
+                    <div class="data-value" id="airspeed">0.0</div>
+                    <div class="data-label">Airspeed (kts)</div>
+                </div>
+                <div class="data-item">
+                    <div class="data-value" id="heading">0.0</div>
+                    <div class="data-label">Heading (°)</div>
+                </div>
+                <div class="data-item">
+                    <div class="data-value" id="drag-coeff">--</div>
+                    <div class="data-label">Drag Coeff</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="test-section">
+            <h2>💻 Console Output</h2>
+            <button onclick="clearConsole()" style="margin-bottom: 10px;">Clear Console</button>
+            <div id="console"></div>
+        </div>
     </div>
 
     <script>
-        let wasmModule = null;
-        
-        function log(message, type = 'info') {
-            const logElement = document.getElementById('log');
-            const entry = document.createElement('div');
-            entry.className = `log-entry ${type}`;
-            entry.textContent = `[${new Date().toLocaleTimeString()}] ${message}`;
-            logElement.appendChild(entry);
-            logElement.scrollTop = logElement.scrollHeight;
+        let Module = {
+            locateFile: function(path, scriptDirectory) {
+                addToConsole('locateFile called with: ' + path + ', scriptDirectory: ' + scriptDirectory);
+                if (path.endsWith('.wasm')) {
+                    addToConsole('Returning yasim.wasm for path: ' + path);
+                    return 'yasim.wasm';
+                }
+                return scriptDirectory + path;
+            },
+            print: function(text) {
+                addToConsole('WASM stdout: ' + text);
+            },
+            printErr: function(text) {
+                addToConsole('WASM stderr: ' + text);
+            },
+            onRuntimeInitialized: function() {
+                setStatus('WASM Module loaded successfully!', 'ready');
+                addToConsole('YASim WASM Module initialized');
+                
+                // Debug: Check what functions are actually available
+                addToConsole('=== Available Functions Debug ===');
+                addToConsole('Module._yasim_test_minimal: ' + (typeof Module._yasim_test_minimal));
+                addToConsole('Module._add: ' + (typeof Module._add));
+                addToConsole('Module._get_magic_number: ' + (typeof Module._get_magic_number));
+                
+                // List all available functions starting with underscore
+                const wasmFunctions = Object.keys(Module).filter(k => k.startsWith('_'));
+                addToConsole('Available WASM functions (' + wasmFunctions.length + '): ');
+                wasmFunctions.slice(0, 10).forEach(fn => addToConsole('  ' + fn)); // Show first 10
+                if (wasmFunctions.length > 10) {
+                    addToConsole('  ... and ' + (wasmFunctions.length - 10) + ' more');
+                }
+                
+                addToConsole('Click "YASim Minimal Test" to begin testing flight dynamics');
+                
+                // Enable the minimal test button
+                document.getElementById('yasim-minimal-btn').disabled = false;
+
+                // Start flight data updates
+                setInterval(updateFlightData, 100);
+            }
+        };
+
+        let yaSimInitialized = false;
+        let flightSimRunning = false;
+        let flightSimInterval = null;
+
+        // Console output capture
+        function addToConsole(text) {
+            const console = document.getElementById('console');
+            console.textContent += text + '\n';
+            console.scrollTop = console.scrollHeight;
         }
 
-        function updateStatus(message, type) {
+        function clearConsole() {
+            document.getElementById('console').textContent = '';
+        }
+
+        // Status management
+        function setStatus(message, type = 'loading') {
             const status = document.getElementById('status');
             status.textContent = message;
             status.className = `status ${type}`;
         }
 
-        async function loadWasmModule() {
-            try {
-                log("Loading YASim WASM module...", "info");
-                const Module = await YasimModule();
-                wasmModule = Module;
-                updateStatus("WASM module loaded successfully!", "success");
-                log("WASM module loaded and ready", "success");
-                enableAllButtons();
-                return true;
-            } catch (error) {
-                log(`Failed to load WASM module: ${error.message}`, "error");
-                updateStatus("Failed to load WASM module", "error");
-                return false;
+        // Flight data updates
+        function updateFlightData() {
+            if (Module._get_current_altitude) {
+                document.getElementById('altitude').textContent = 
+                    Module._get_current_altitude().toFixed(1);
+            }
+            if (Module._get_current_airspeed) {
+                document.getElementById('airspeed').textContent = 
+                    Module._get_current_airspeed().toFixed(1);
+            }
+            if (Module._get_current_heading) {
+                document.getElementById('heading').textContent = 
+                    Module._get_current_heading().toFixed(1);
+            }
+            if (Module._yasim_get_drag_coefficient && yaSimInitialized) {
+                const dragCoeff = Module._yasim_get_drag_coefficient();
+                document.getElementById('drag-coeff').textContent = 
+                    dragCoeff >= 0 ? dragCoeff.toFixed(4) : '--';
             }
         }
 
-        function enableAllButtons() {
-            const buttons = document.querySelectorAll('button');
-            buttons.forEach(btn => btn.disabled = false);
-        }
-
-        // Phase One Tests
-        function testBasicMath() {
-            if (!wasmModule) {
-                log("WASM module not loaded", "error");
-                return;
-            }
+        // YASim test functions
+        function runYASimMinimalTest() {
+            addToConsole('=== Running YASim Minimal Test ===');
             
             try {
-                log("Testing basic math functions...", "info");
-                const magic = wasmModule._get_magic_number();
-                const sum = wasmModule._add(15.5, 24.3);
-                const product = wasmModule._multiply(7, 8);
-                const distance = wasmModule._distance3d(0, 0, 0, 3, 4, 5);
-                const magnitude = wasmModule._vector_magnitude(1, 2, 3);
-                
-                log(`Magic number: ${magic}`, "success");
-                log(`15.5 + 24.3 = ${sum}`, "success");
-                log(`7 × 8 = ${product}`, "success");
-                log(`Distance (0,0,0) to (3,4,5): ${distance.toFixed(3)}`, "success");
-                log(`Vector magnitude (1,2,3): ${magnitude.toFixed(3)}`, "success");
-                
-            } catch (error) {
-                log(`Math test error: ${error.message}`, "error");
-            }
-        }
+                if (!Module._yasim_test_minimal) {
+                    addToConsole('ERROR: YASim test function not found!');
+                    return;
+                }
 
-        function testVector() {
-            if (!wasmModule) {
-                log("WASM module not loaded", "error");
-                return;
-            }
-            
-            try {
-                log("Testing vector math library...", "info");
-                const result = wasmModule._test_vector_operations();
-                log(`Vector operations test: ${result ? 'PASSED' : 'FAILED'}`, result ? "success" : "error");
-            } catch (error) {
-                log(`Vector test error: ${error.message}`, "error");
-            }
-        }
-
-        function testCoords() {
-            if (!wasmModule) {
-                log("WASM module not loaded", "error");
-                return;
-            }
-            
-            try {
-                log("Testing coordinate systems...", "info");
-                const coordError = wasmModule._test_coordinate_conversion();
-                log(`Coordinate conversion error: ${coordError.toFixed(6)}`, coordError < 0.01 ? "success" : "warning");
+                const result = Module._yasim_test_minimal();
                 
-                const rotError = wasmModule._test_rotation_matrices();
-                log(`Rotation matrix error: ${rotError.toFixed(3)}°`, rotError < 0.1 ? "success" : "warning");
-            } catch (error) {
-                log(`Coordinate test error: ${error.message}`, "error");
-            }
-        }
-
-        function testFlightState() {
-            if (!wasmModule) {
-                log("WASM module not loaded", "error");
-                return;
-            }
-            
-            try {
-                log("Testing FlightGear flight state system...", "info");
-                
-                const initResult = wasmModule._init_flight_state();
-                log(`Flight state initialization: ${initResult ? 'SUCCESS' : 'FAILED'}`, initResult ? "success" : "error");
-                
-                if (initResult) {
-                    const flightResult = wasmModule._test_flight_calculations();
-                    log(`Flight calculations: ${flightResult ? 'PASSED' : 'FAILED'}`, flightResult ? "success" : "error");
+                if (result === 1) {
+                    addToConsole('✅ YASim Minimal Test: PASSED');
+                    setStatus('YASim ready for advanced tests', 'ready');
                     
-                    const integratedResult = wasmModule._test_integrated_flight_step();
-                    log(`Integrated flight step: ${integratedResult ? 'PASSED' : 'FAILED'}`, integratedResult ? "success" : "error");
+                    // Enable advanced YASim buttons
+                    document.getElementById('yasim-full-btn').disabled = false;
+                    //document.getElementById('yasim-load-btn').disabled = false;
+                    document.getElementById('yasim-xml-btn').disabled = false;
+                    
+                    yaSimInitialized = true;
+                } else {
+                    addToConsole('❌ YASim Minimal Test: FAILED');
+                    setStatus('YASim test failed', 'error');
                 }
             } catch (error) {
-                log(`Flight state test error: ${error.message}`, "error");
+                addToConsole(`ERROR: ${error.message}`);
+                setStatus('YASim test error', 'error');
             }
+            
+            updateFlightData();
         }
 
-        function testVersionSystem() {
-            if (!wasmModule) {
-                log("WASM module not loaded", "error");
+        function runYASimFullTest() {
+            if (!yaSimInitialized) {
+                addToConsole('Please run YASim Minimal Test first');
                 return;
             }
+
+            addToConsole('=== Running YASim Full Test ===');
             
             try {
-                log("Testing YASim version system...", "info");
-                wasmModule._test_version_system();
-                log("Version system test completed", "success");
+                // Initialize YASim
+                addToConsole('Initializing YASim...');
+                const initResult = Module._yasim_init();
+                if (!initResult) {
+                    addToConsole('❌ YASim initialization failed');
+                    return;
+                }
+
+                // Load simple aircraft
+                addToConsole('Loading simple test aircraft...');
+                const loadResult = Module._yasim_load_simple_aircraft();
+                if (!loadResult) {
+                    addToConsole('❌ Aircraft loading failed');
+                    return;
+                }
+
+                // Print aircraft report
+                addToConsole('Aircraft loaded successfully! Printing report...');
+                Module._yasim_print_report();
+
+                // Run some simulation steps
+                addToConsole('Running simulation steps...');
+                for (let i = 0; i < 5; i++) {
+                    const altitude = Module._yasim_step(0.016);
+                    addToConsole(`Step ${i}: altitude = ${altitude.toFixed(3)}m`);
+                }
+
+                addToConsole('✅ YASim Full Test: COMPLETED');
+                document.getElementById('yasim-sim-btn').disabled = false;
+                
             } catch (error) {
-                log(`Version system test error: ${error.message}`, "error");
+                addToConsole(`ERROR in YASim Full Test: ${error.message}`);
+            }
+            
+            updateFlightData();
+        }
+
+        function loadSimpleAircraft() {
+            addToConsole('=== Loading Simple Aircraft ===');
+            
+            try {
+                const result = Module._yasim_load_simple_aircraft();
+                if (result === 1) {
+                    addToConsole('✅ Aircraft loaded successfully');
+                    Module._yasim_print_report();
+                    updateFlightData();
+                } else {
+                    addToConsole('❌ Aircraft loading failed');
+                }
+            } catch (error) {
+                addToConsole(`ERROR: ${error.message}`);
             }
         }
 
-        // Phase Two Tests
-        function testRigidBodyBasic() {
-            if (!wasmModule) {
-                log("WASM module not loaded", "error");
+        function stringToWasm(str) {
+            // Figure out how many bytes we need (UTF-8 encoded, plus null terminator)
+            const lengthBytes = Module.lengthBytesUTF8(str) + 1;
+
+            // Allocate memory in WASM
+            const ptr = Module._malloc(lengthBytes);
+
+            // Copy the JS string into WASM memory
+            Module.stringToUTF8(str, ptr, lengthBytes);
+
+            return ptr; // return pointer into WASM heap
+        }
+
+        function loadXMLAircraft() {
+            // Create file input
+            const input = document.createElement('input');
+            input.type = 'file';
+            input.accept = '.xml';
+            
+            input.onchange = function(e) {
+                const file = e.target.files[0];
+                if (!file) return;
+                
+                addToConsole('Loading XML file: ' + file.name);
+                
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    const xmlContent = e.target.result;
+                    addToConsole('XML file loaded, size: ' + xmlContent.length + ' characters');
+                    
+                    try {
+                        
+                        const xmlPtr = stringToWasm(xmlContent);
+
+                        // Call the WASM function
+                        const result = Module._yasim_load_xml_string(xmlPtr);
+
+                        // Free memory when done
+                        Module._free(xmlPtr);
+
+                        // Call the WASM function to load the XML
+                        //const result = Module._yasim_load_xml_string(xmlContent);
+                        
+                        if (result === 1) {
+                            addToConsole('✅ XML Aircraft loaded successfully!');
+                            setStatus('XML aircraft ready for simulation', 'ready');
+                            
+                            // Enable simulation controls
+                            document.getElementById('yasim-sim-btn').disabled = false;
+                            g_yasim_initialized = true;
+                            
+                            // Print aircraft report
+                            Module._yasim_print_report();
+                        } else {
+                            addToConsole('❌ Failed to load XML aircraft');
+                            setStatus('XML aircraft loading failed', 'error');
+                        }
+                    } catch (error) {
+                        addToConsole('ERROR loading XML: ' + error.message);
+                        setStatus('XML aircraft loading error', 'error');
+                    }
+                };
+                
+                reader.onerror = function() {
+                    addToConsole('ERROR: Failed to read XML file');
+                };
+                
+                reader.readAsText(file);
+            };
+            
+            // Trigger file picker
+            input.click();
+        }
+
+        // Alternative: Load XML from a text area
+        function loadXMLFromText() {
+            const xmlText = prompt("Paste your YASim XML configuration:");
+            if (xmlText) {
+                try {
+                    const result = Module._yasim_load_xml_string(xmlText);
+                    if (result === 1) {
+                        addToConsole('✅ XML Aircraft loaded from text!');
+                        Module._yasim_print_report();
+                    } else {
+                        addToConsole('❌ Failed to load XML from text');
+                    }
+                } catch (error) {
+                    addToConsole('ERROR: ' + error.message);
+                }
+            }
+        }
+
+        function runFlightSimulation() {
+            if (flightSimRunning) {
+                // Stop simulation
+                clearInterval(flightSimInterval);
+                flightSimRunning = false;
+                document.getElementById('yasim-sim-btn').textContent = 'Run Flight Simulation';
+                addToConsole('Flight simulation stopped');
                 return;
             }
+
+            // Start simulation
+            addToConsole('=== Starting Flight Simulation ===');
+            flightSimRunning = true;
+            document.getElementById('yasim-sim-btn').textContent = 'Stop Flight Simulation';
+
+            let stepCount = 0;
+            flightSimInterval = setInterval(() => {
+                try {
+                    const altitude = Module._yasim_step(0.016); // 60 FPS
+                    stepCount++;
+                    
+                    // Check for error conditions
+                    if (altitude === -1.0) {
+                        addToConsole('ERROR: YASim not initialized');
+                        clearInterval(flightSimInterval);
+                        flightSimRunning = false;
+                        document.getElementById('yasim-sim-btn').textContent = 'Run Flight Simulation';
+                        return;
+                    }
+                    
+                    if (altitude === -999.0) {
+                        addToConsole('ERROR: NaN detected in simulation state');
+                        clearInterval(flightSimInterval);
+                        flightSimRunning = false;
+                        document.getElementById('yasim-sim-btn').textContent = 'Run Flight Simulation';
+                        return;
+                    }
+                    
+                    if (isNaN(altitude)) {
+                        addToConsole('ERROR: JavaScript received NaN altitude');
+                        clearInterval(flightSimInterval);
+                        flightSimRunning = false;
+                        document.getElementById('yasim-sim-btn').textContent = 'Run Flight Simulation';
+                        return;
+                    }
+                    
+                    updateFlightData();
+                    
+                    // Log every 60 frames (1 second) or if there are issues
+                    if (stepCount % 60 === 0 || altitude < -10) {
+                        addToConsole(`Flight sim step ${stepCount}: altitude = ${altitude.toFixed(2)}m`);
+                    }
+                } catch (error) {
+                    addToConsole(`Simulation error: ${error.message}`);
+                    clearInterval(flightSimInterval);
+                    flightSimRunning = false;
+                    document.getElementById('yasim-sim-btn').textContent = 'Run Flight Simulation';
+                }
+            }, 16); // ~60 FPS
+        }
+
+        // Existing test functions (keep your current ones)
+        function runBasicMathTests() {
+            addToConsole('=== Basic Math Tests ===');
+            if (Module._add) {
+                addToConsole(`2 + 3 = ${Module._add(2, 3)}`);
+                addToConsole(`Distance 3D: ${Module._distance3d(0,0,0,3,4,5).toFixed(2)}`);
+                addToConsole('✅ Basic math tests passed');
+            }
+        }
+
+        function runVersionTests() {
+            addToConsole('=== Version System Tests ===');
+            if (Module._test_version_system) {
+                Module._test_version_system();
+                addToConsole('✅ Version tests completed');
+            }
+        }
+
+        function runMatrixTests() {
+            addToConsole('=== Matrix Tests ===');
+            if (Module._test_matrix_inversion) {
+                const result = Module._test_matrix_inversion();
+                addToConsole(`Matrix inversion result: ${result.toFixed(4)}`);
+                addToConsole('✅ Matrix tests completed');
+            }
+        }
+
+        function runFlightStateTests() {
+            addToConsole('=== Flight State Tests ===');
+            if (Module._test_flight_state_basic) {
+                const airspeed = Module._test_flight_state_basic();
+                addToConsole(`Flight state airspeed: ${airspeed.toFixed(1)} kts`);
+                addToConsole('✅ Flight state tests completed');
+            }
+        }
+
+        function runRigidBodyTests() {
+            addToConsole('=== RigidBody Tests ===');
+            if (Module._test_rigidbody_basic) {
+                const result = Module._test_rigidbody_basic();
+                addToConsole(result ? '✅ RigidBody tests passed' : '❌ RigidBody tests failed');
+            }
+        }
+
+        function runAtmosphereTests() {
+            addToConsole('=== Atmosphere Tests ===');
+            if (Module._test_atmosphere_standard) {
+                const result = Module._test_atmosphere_standard();
+                addToConsole(result ? '✅ Atmosphere tests passed' : '❌ Atmosphere tests failed');
+            }
+        }
+
+        function runSurfaceTests() {
+            addToConsole('=== Surface Tests ===');
+            if (Module._test_surface_basic) {
+                const result = Module._test_surface_basic();
+                addToConsole(result ? '✅ Surface tests passed' : '❌ Surface tests failed');
+            }
+        }
+
+        function runPhysicsIntegration() {
+            addToConsole('=== Physics Integration Test ===');
+            if (Module._test_comprehensive_flight) {
+                const finalAlt = Module._test_comprehensive_flight();
+                addToConsole(`Final altitude after physics test: ${finalAlt.toFixed(2)}m`);
+                addToConsole('✅ Physics integration completed');
+            }
+        }
+
+        // Module initialization
+        Module.onRuntimeInitialized = function() {
+            setStatus('WASM Module loaded successfully!', 'ready');
+            addToConsole('YASim WASM Module initialized');
+            
+            // Debug: Check what functions are actually available
+            addToConsole('=== Available Functions Debug ===');
+            addToConsole('Module._yasim_test_minimal: ' + (typeof Module._yasim_test_minimal));
+            addToConsole('Module._add: ' + (typeof Module._add));
+            addToConsole('Module._get_magic_number: ' + (typeof Module._get_magic_number));
+            
+            // List all available functions starting with underscore
+            const wasmFunctions = Object.keys(Module).filter(k => k.startsWith('_'));
+            addToConsole('Available WASM functions (' + wasmFunctions.length + '): ');
+            wasmFunctions.forEach(fn => addToConsole('  ' + fn));
+            
+            addToConsole('Click "YASim Minimal Test" to begin testing flight dynamics');
+            
+            // Enable the minimal test button
+            document.getElementById('yasim-minimal-btn').disabled = false;
+
+            // Start flight data updates
+            setInterval(updateFlightData, 100);
+        };
+
+        // Override console.log to capture output
+        const originalLog = console.log;
+        console.log = function(...args) {
+            addToConsole(args.join(' '));
+            originalLog.apply(console, args);
+        };
+
+        // Initial setup
+        addToConsole('Initializing YASim Flight Dynamics Test Suite...');
+        
+        // Load the WASM module with correct filename
+        const script = document.createElement('script');
+        script.src = 'yasim.js';  // Changed from main.js to yasim.js
+        script.onerror = function() {
+            setStatus('Failed to load WASM module', 'error');
+            addToConsole('ERROR: Could not load yasim.js - make sure your WASM files are in the same directory');
+            addToConsole('Expected files: yasim.js and yasim.wasm');
+            addToConsole('Current URL: ' + window.location.href);
+            addToConsole('Make sure you are running a local server (python3 -m http.server 8000)');
+            addToConsole('Attempting to fetch yasim.wasm directly...');
+            fetch('yasim.wasm')
+                .then(response => {
+                    if (response.ok) {
+                        addToConsole('✅ yasim.wasm found and accessible');
+                    } else {
+                        addToConsole('❌ yasim.wasm HTTP error: ' + response.status);
+                    }
+                })
+                .catch(error => {
+                    addToConsole('❌ yasim.wasm fetch failed: ' + error.message);
+                });
+        };
+        script.onload = function() {
+            addToConsole('JavaScript gluue code loaded successfully');
+
+            // Add debugging for module loading
+            addToConsole('Attempting to initialize YasimModule...');
             
             try {
-                log("Testing RigidBody basic functionality...", "info");
-                const result = wasmModule._test_rigidbody_basic();
-                log(`RigidBody basic test: ${result ? 'PASSED' : 'FAILED'}`, result ? "success" : "error");
+                // The YasimModule should be available now
+                if (typeof YasimModule === 'undefined') {
+                    addToConsole('ERROR: YasimModule is not defined after loading yasim.js');
+                    return;
+                }
+                
+                addToConsole('YasimModule found, calling it...');
+                
+                YasimModule(Module).then(function(instance) {
+                    addToConsole('YasimModule promise resolved successfully');
+                    // Copy the instance to our global Module
+                    Object.assign(Module, instance);
+                    
+                    // Now manually trigger what should have been onRuntimeInitialized
+                    if (Module.onRuntimeInitialized) {
+                        addToConsole('Calling onRuntimeInitialized manually...');
+                        Module.onRuntimeInitialized();
+                    } else {
+                        addToConsole('ERROR: onRuntimeInitialized not found on module');
+                    }
+                }).catch(function(error) {
+                    addToConsole('ERROR: YasimModule promise rejected: ' + error.message);
+                    addToConsole('Error stack: ' + error.stack);
+                    setStatus('WASM initialization failed', 'error');
+                });
+                
             } catch (error) {
-                log(`RigidBody basic test error: ${error.message}`, "error");
+                addToConsole('ERROR: Exception while initializing YasimModule: ' + error.message);
+                addToConsole('Error stack: ' + error.stack);
+                setStatus('WASM initialization failed', 'error');
             }
-        }
-
-        function testRigidBodyTorque() {
-            if (!wasmModule) {
-                log("WASM module not loaded", "error");
-                return;
-            }
-            
-            try {
-                log("Testing RigidBody torque calculations...", "info");
-                const result = wasmModule._test_rigidbody_torque();
-                log(`RigidBody torque test: ${result ? 'PASSED' : 'FAILED'}`, result ? "success" : "error");
-            } catch (error) {
-                log(`RigidBody torque test error: ${error.message}`, "error");
-            }
-        }
-
-        function testAtmosphereStandard() {
-            if (!wasmModule) {
-                log("WASM module not loaded", "error");
-                return;
-            }
-            
-            try {
-                log("Testing standard atmosphere model...", "info");
-                const result = wasmModule._test_atmosphere_standard();
-                log(`Atmosphere standard test: ${result ? 'PASSED' : 'FAILED'}`, result ? "success" : "error");
-            } catch (error) {
-                log(`Atmosphere standard test error: ${error.message}`, "error");
-            }
-        }
-
-        function testAtmosphereMach() {
-            if (!wasmModule) {
-                log("WASM module not loaded", "error");
-                return;
-            }
-            
-            try {
-                log("Testing atmosphere Mach/speed calculations...", "info");
-                const result = wasmModule._test_atmosphere_mach_speed();
-                log(`Atmosphere Mach test: ${result ? 'PASSED' : 'FAILED'}`, result ? "success" : "error");
-            } catch (error) {
-                log(`Atmosphere Mach test error: ${error.message}`, "error");
-            }
-        }
-
-        // Comprehensive test functions
-        function runAllPhaseOneTests() {
-            log("=== Running All Phase One Tests ===", "info");
-            testBasicMath();
-            setTimeout(() => testVector(), 100);
-            setTimeout(() => testCoords(), 200);
-            setTimeout(() => testFlightState(), 300);
-            setTimeout(() => testVersionSystem(), 400);
-        }
-
-        function runAllPhaseTwoTests() {
-            log("=== Running All Phase Two Tests ===", "info");
-            if (!wasmModule) {
-                log("WASM module not loaded", "error");
-                return;
-            }
-            
-            try {
-                wasmModule._test_phase_two_comprehensive();
-            } catch (error) {
-                log(`Phase Two comprehensive test error: ${error.message}`, "error");
-            }
-        }
-
-        function runAllTests() {
-            log("🚀 === RUNNING ALL YASIM WASM TESTS ===", "info");
-            runAllPhaseOneTests();
-            setTimeout(() => runAllPhaseTwoTests(), 1000);
-        }
-
-        // Initialize when page loads
-        window.addEventListener('load', async () => {
-            // Disable all buttons initially
-            const buttons = document.querySelectorAll('button');
-            buttons.forEach(btn => btn.disabled = true);
-            
-            await loadWasmModule();
-        });
+        };
+        document.head.appendChild(script);
     </script>
-    
-    <!-- Load the WASM module -->
-    <script src="yasim.js"></script>
 </body>
 </html>

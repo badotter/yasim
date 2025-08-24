@@ -6,9 +6,8 @@
 #include <stdlib.h>
 #include <cstring>
 
-#include <simgear/debug/logstream.hxx>
-
-#include <Main/fg_props.hxx>
+#include "wasm_stubs.hpp"
+#include "wasm_property_system.hpp"
 
 #include "yasim-common.hpp"
 #include "Math.hpp"
@@ -25,7 +24,7 @@
 #include "ElectricEngine.hpp"
 #include "Rotor.hpp"
 #include "Rotorpart.hpp"
-#include "Hitch.hpp"
+//#include "Hitch.hpp"
 #include "Surface.hpp"
 
 #include "FGFDM.hpp"
@@ -108,37 +107,37 @@ void FGFDM::init()
 {
     //reset id generator, needed on simulator reset/re-init
     Surface::resetIDgen();
-    _turb_magnitude_norm = fgGetNode("/environment/turbulence/magnitude-norm", true);
-    _turb_rate_hz        = fgGetNode("/environment/turbulence/rate-hz", true);
+    _turb_magnitude_norm = SGPropertyNode_ptr(fgGetNode("/environment/turbulence/magnitude-norm", true));
+    _turb_rate_hz        = SGPropertyNode_ptr(fgGetNode("/environment/turbulence/rate-hz", true));
 
-    _yasimN = fgGetNode("/fdm/yasim", true);
-    _gross_weight_lbs = _yasimN->getNode("gross-weight-lbs", true);
+    _yasimN = SGPropertyNode_ptr(fgGetNode("/fdm/yasim", true));
+    _gross_weight_lbs = SGPropertyNode_ptr(_yasimN->getNode("gross-weight-lbs", true));
 
     // alias to older name
-    fgGetNode("/yasim/gross-weight-lbs", true)->alias(_gross_weight_lbs, false);
+    SGPropertyNode_ptr(fgGetNode("/yasim/gross-weight-lbs", true))->alias(_gross_weight_lbs.get(), false);
 
     // write some compile time information to property tree
-    _yasimN->getNode("config-version",true)->setIntValue(_airplane.getVersion());
-    _yasimN->getNode("model/cg-x-min",true)->setFloatValue(_airplane.getCGHardLimitXMin());
-    _yasimN->getNode("model/cg-x-max",true)->setFloatValue(_airplane.getCGHardLimitXMax());
+    SGPropertyNode_ptr(_yasimN->getNode("config-version",true))->setIntValue(_airplane.getVersion());
+    SGPropertyNode_ptr(_yasimN->getNode("model/cg-x-min",true))->setFloatValue(_airplane.getCGHardLimitXMin());
+    SGPropertyNode_ptr(_yasimN->getNode("model/cg-x-max",true))->setFloatValue(_airplane.getCGHardLimitXMax());
 
     // prepare nodes for write at runtime
-    _cg_x = _yasimN->getNode("cg-x-m", true);
-    _cg_xmacN = _yasimN->getNode("cg-x-mac", true);
-    _cg_y = _yasimN->getNode("cg-y-m", true);
-    _cg_z = _yasimN->getNode("cg-z-m", true);
-    _vxN = _yasimN->getNode("velocities/v-x", true);
-    _vyN = _yasimN->getNode("velocities/v-y", true);
-    _vzN = _yasimN->getNode("velocities/v-z", true);
-    _vrxN = _yasimN->getNode("velocities/vrot-x", true);
-    _vryN = _yasimN->getNode("velocities/vrot-y", true);
-    _vrzN = _yasimN->getNode("velocities/vrot-z", true);
-    _axN = _yasimN->getNode("accelerations/a-x", true);
-    _ayN = _yasimN->getNode("accelerations/a-y", true);
-    _azN = _yasimN->getNode("accelerations/a-z", true);
-    _arxN = _yasimN->getNode("accelerations/arot-x", true);
-    _aryN = _yasimN->getNode("accelerations/arot-y", true);
-    _arzN = _yasimN->getNode("accelerations/arot-z", true);
+    _cg_x = SGPropertyNode_ptr(_yasimN->getNode("cg-x-m", true));
+    _cg_xmacN = SGPropertyNode_ptr(_yasimN->getNode("cg-x-mac", true));
+    _cg_y = SGPropertyNode_ptr(_yasimN->getNode("cg-y-m", true));
+    _cg_z = SGPropertyNode_ptr(_yasimN->getNode("cg-z-m", true));
+    _vxN = SGPropertyNode_ptr(_yasimN->getNode("velocities/v-x", true));
+    _vyN = SGPropertyNode_ptr(_yasimN->getNode("velocities/v-y", true));
+    _vzN = SGPropertyNode_ptr(_yasimN->getNode("velocities/v-z", true));
+    _vrxN = SGPropertyNode_ptr(_yasimN->getNode("velocities/vrot-x", true));
+    _vryN = SGPropertyNode_ptr(_yasimN->getNode("velocities/vrot-y", true));
+    _vrzN = SGPropertyNode_ptr(_yasimN->getNode("velocities/vrot-z", true));
+    _axN = SGPropertyNode_ptr(_yasimN->getNode("accelerations/a-x", true));
+    _ayN = SGPropertyNode_ptr(_yasimN->getNode("accelerations/a-y", true));
+    _azN = SGPropertyNode_ptr(_yasimN->getNode("accelerations/a-z", true));
+    _arxN = SGPropertyNode_ptr(_yasimN->getNode("accelerations/arot-x", true));
+    _aryN = SGPropertyNode_ptr(_yasimN->getNode("accelerations/arot-y", true));
+    _arzN = SGPropertyNode_ptr(_yasimN->getNode("accelerations/arot-z", true));
 
     // Allows the user to start with something other than full fuel
     _airplane.setFuelFraction(fgGetFloat("/sim/fuel-fraction", 1));
@@ -146,41 +145,41 @@ void FGFDM::init()
     // stash engine/thruster properties
     _thrust_props.clear();
     for (int i=0; i<_thrusters.size(); i++) {
-        SGPropertyNode_ptr node = fgGetNode("engines/engine", i, true);
+        SGPropertyNode_ptr node = SGPropertyNode_ptr(fgGetNode("engines/engine", i, true));
         Thruster* t = ((EngRec*)_thrusters.get(i))->eng;
 
         ThrusterProps tp;
-        tp._running =       node->getChild("running", 0, true);
-        tp._cranking =      node->getChild("cranking", 0, true);
-        tp._prop_thrust =   node->getChild("prop-thrust", 0, true); // Deprecated name
-        tp._thrust_lbs =    node->getChild("thrust-lbs", 0, true);
-        tp._fuel_flow_gph = node->getChild("fuel-flow-gph", 0, true);
+        tp._running =       node->getChild("running", 0, 1);
+        tp._cranking =      node->getChild("cranking", 0, 1);
+        tp._prop_thrust =   node->getChild("prop-thrust", 0, 1); // Deprecated name
+        tp._thrust_lbs =    node->getChild("thrust-lbs", 0, 1);
+        tp._fuel_flow_gph = node->getChild("fuel-flow-gph", 0, 1);
 
         if(t->getPropEngine())
         {
-            tp._rpm = node->getChild("rpm", 0, true);
-            tp._torque_ftlb = node->getChild("torque-ftlb", 0, true);
+            tp._rpm = node->getChild("rpm", 0, 1);
+            tp._torque_ftlb = node->getChild("torque-ftlb", 0, 1);
 
             PropEngine* p = t->getPropEngine();
             if(p->getEngine()->isPistonEngine())
             {
-                tp._mp_osi =   node->getChild("mp-osi",   0, true);
-                tp._mp_inhg =  node->getChild("mp-inhg",  0, true);
-                tp._egt_degf = node->getChild("egt-degf", 0, true);
+                tp._mp_osi =   node->getChild("mp-osi",   0, 1);
+                tp._mp_inhg =  node->getChild("mp-inhg",  0, 1);
+                tp._egt_degf = node->getChild("egt-degf", 0, 1);
 
-                tp._oil_temperature_degf = node->getChild("oil-temperature-degf", 0, true);
-                tp._boost_gauge_inhg =     node->getChild("boost-gauge-inhg", 0, true);
+                tp._oil_temperature_degf = node->getChild("oil-temperature-degf", 0, 1);
+                tp._boost_gauge_inhg =     node->getChild("boost-gauge-inhg", 0, 1);
             } else if(p->getEngine()->isTurbineEngine()) {
-                tp._n2 = node->getChild("n2", 0, true);
+                tp._n2 = SGPropertyNode_ptr(node->getChild("n2", 0, true), [](WASMPropertyNode*){});
             }
         }
 
         if(t->getJet())
         {
-            tp._n1 =       node->getChild("n1",       0, true);
-            tp._n2 =       node->getChild("n2",       0, true);
-            tp._epr =      node->getChild("epr",      0, true);
-            tp._egt_degf = node->getChild("egt-degf", 0, true);
+            tp._n1 =       node->getChild("n1",       0, 1);
+            tp._n2 =       node->getChild("n2",       0, 1);
+            tp._epr =      node->getChild("epr",      0, 1);
+            tp._egt_degf = node->getChild("egt-degf", 0, 1);
         }
         _thrust_props.push_back(tp);
     }
@@ -188,10 +187,10 @@ void FGFDM::init()
     // stash properties for fuel state
     _fuel_props.clear();
     for(int i=0; i<_airplane.numThrusters(); i++) {
-        SGPropertyNode_ptr e = fgGetNode("engines/engine", i, true);
+        SGPropertyNode_ptr e = SGPropertyNode_ptr(fgGetNode("engines/engine", i, 1), [](WASMPropertyNode*){});
         FuelProps f;
-        f._out_of_fuel       = e->getChild("out-of-fuel", 0, true);
-        f._fuel_consumed_lbs = e->getChild("fuel-consumed-lbs", 0, true);
+        f._out_of_fuel       = e->getChild("out-of-fuel", 0, 1);
+        f._fuel_consumed_lbs = e->getChild("fuel-consumed-lbs", 0, 1);
         _fuel_props.push_back(f);
     }
 
@@ -201,7 +200,7 @@ void FGFDM::init()
         char buf[256];
         snprintf(buf, 256, "/consumables/fuel/tank[%d]/level-lbs", i);
         fgSetDouble(buf, _airplane.getFuel(i) * KG2LBS);
-        _tank_level_lbs.push_back(fgGetNode(buf, true));
+        _tank_level_lbs.push_back(SGPropertyNode_ptr(fgGetNode(buf, true), [](WASMPropertyNode*){}));
 
         double density = _airplane.getFuelDensity(i);
         snprintf(buf, 256, "/consumables/fuel/tank[%d]/density-ppg", i);
@@ -215,7 +214,8 @@ void FGFDM::init()
         fgSetDouble(buf, CM2GALS * _airplane.getTankCapacity(i)/density);
     }
 
-    if (_yasimN->getBoolValue("respect-external-gear-state") == false) {
+    if (fgGetBool("respect-external-gear-state") == false) {
+    //if (_yasimN->getBoolValue("respect-external-gear-state") == false) {
         fgSetBool("/controls/gear/gear-down", true);
     }
 
@@ -278,9 +278,9 @@ void FGFDM::startElement(const char* name, const XMLAttributes &a)
     else if(!strcmp(name, "propeller")) { parsePropeller(&a); }
     else if(!strcmp(name, "thruster")) { parseThruster(&a); }
     else if(!strcmp(name, "jet")) { parseJet(&a); }
-    else if(!strcmp(name, "hitch")) { parseHitch(&a); }
-    else if(!strcmp(name, "tow")) { parseTow(&a); }
-    else if(!strcmp(name, "winch")) { parseWinch(&a); }
+    //else if(!strcmp(name, "hitch")) { parseHitch(&a); }
+    //else if(!strcmp(name, "tow")) { parseTow(&a); }
+    //else if(!strcmp(name, "winch")) { parseWinch(&a); }
     else if(!strcmp(name, "gear")) { parseGear(&a); }
     else if(!strcmp(name, "hook")) { parseHook(&a); }
     else if(!strcmp(name, "launchbar")) { parseLaunchbar(&a); }
@@ -398,7 +398,7 @@ void FGFDM::getExternalInput(float dt)
 
     for(int i=0; i < cm->numProperties(); i++) {
         ControlMap::PropHandle *p = cm->getProperty(i);
-        float val = fgGetFloat(p->name, 0);
+        float val = fgGetFloat(p->name.c_str(), 0);
         cm->setInput(p->handle, val);
     }
     cm->applyControls(dt);
@@ -406,7 +406,7 @@ void FGFDM::getExternalInput(float dt)
     // Weights
     for(int i=0; i<_weights.size(); i++) {
         WeightRec* wr = (WeightRec*)_weights.get(i);
-        _airplane.setWeight(wr->handle, LBS2KG * fgGetFloat(wr->prop));
+        _airplane.setWeight(wr->handle, LBS2KG * fgGetFloat(wr->prop.c_str()));
     }
 
     for(int i=0; i<_thrusters.size(); i++) {
@@ -423,14 +423,15 @@ void FGFDM::getExternalInput(float dt)
 
 // Linearly "seeks" a property by the specified fraction of the way to
 // the target value.  Used to emulate "slowly changing" output values.
-static void moveprop(SGPropertyNode* node, const std::string& prop,
+
+static void moveprop(WASMPropertyNode* node, const std::string& prop,
                     float target, float frac)
 {
-    float val = node->getFloatValue(prop);
+    float val = node->getFloatValue();
     if(frac > 1) frac = 1;
     if(frac < 0) frac = 0;
     val += (target - val) * frac;
-    node->setFloatValue(prop, val);
+    node->setFloatValue(val);
 }
 
 void FGFDM::setOutputProperties(float dt)
@@ -507,7 +508,7 @@ void FGFDM::setOutputProperties(float dt)
     for(int i=0; i<_thrusters.size(); i++) {
         EngRec* er = (EngRec*)_thrusters.get(i);
         Thruster* t = er->eng;
-        SGPropertyNode * node = fgGetNode("engines/engine", i, true);
+        WASMPropertyNode * node = fgGetNode("engines/engine", i, true);
 
         ThrusterProps& tp = _thrust_props[i];
 
@@ -987,7 +988,7 @@ void FGFDM::parseJet(const XMLAttributes* a)
     er->prefix = buf;
     _thrusters.add(er);
 }
-
+/*
 void FGFDM::parseHitch(const XMLAttributes* a)
 {
     float v[3];
@@ -1034,7 +1035,7 @@ void FGFDM::parseWinch(const XMLAttributes* a)
         h->setWinchMaxTowLength(attrf(a, "max-tow-length"));
     if(a->hasAttribute("min-tow-length"))
         h->setWinchMinTowLength(attrf(a, "min-tow-length"));
-}
+}*/
 
 void FGFDM::parseGear(const XMLAttributes* a)
 {

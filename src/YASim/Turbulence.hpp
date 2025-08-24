@@ -1,3 +1,6 @@
+#ifndef _TURBULENCE_HPP
+#define _TURBULENCE_HPP
+
 namespace yasim {
 
 class Turbulence {
@@ -30,3 +33,4 @@ private:
 };
 
 }; // namespace yasim
+#endif // _TURBULENCE_HPP
