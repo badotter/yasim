@@ -45,6 +45,11 @@ echo Compiling with new directory structure: src/ and src/YASim/...
 emcc src/main.cpp src/ls_matrix.c src/vector_math.c src/flightgear_state.c ^
      src/YASim/yasim-common.cpp src/YASim/Math.cpp src/YASim/Version.cpp ^
      src/YASim/RigidBody.cpp src/YASim/Integrator.cpp src/YASim/Atmosphere.cpp ^
+     src/YASim/Surface.cpp src/YASim/Wing.cpp src/YASim/Ground.cpp src/YASim/Gear.cpp ^
+     src/YASim/Propeller.cpp src/YASim/PropEngine.cpp src/YASim/ElectricEngine.cpp ^
+     src/YASim/PistonEngine.cpp src/YASim/TurbineEngine.cpp src/YASim/SimpleJet.cpp ^
+     src/YASim/Turbulence.cpp src/YASim/Glue.cpp src/YASim/Hook.cpp src/YASim/Jet.cpp ^
+     src/YASim/Launchbar.cpp ^
      -o yasim.js ^
      -Isrc -Isrc/YASim ^
      -O3 -s WASM=1 -s EXPORTED_RUNTIME_METHODS=['ccall','cwrap'] ^

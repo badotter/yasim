@@ -115,9 +115,6 @@ void Math::matrix2euler(const float* mat, float* roll, float* pitch, float* yaw)
     }
 }
 
-// =======================
-// Add this implementation to Math.cpp:
-// =======================
 
 void Math::invert33_sym(const float* m, float* out) {
     // Compute the inverse as the adjoint matrix times 1/(det M).

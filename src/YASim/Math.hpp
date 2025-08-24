@@ -105,6 +105,28 @@ public:
         out[1] = x*m[1] + y*m[4] + z*m[7];
         out[2] = x*m[2] + y*m[5] + z*m[8];
     }
+        // Transpose matrix (for an orthonormal orientation matrix, this
+    // is the same as the inverse).
+    static inline void trans33(const float* m, float* out) {
+        // 0 1 2   Elements 0, 4, and 8 are the same
+        // 3 4 5   Swap elements 1/3, 2/6, and 5/7
+        // 6 7 8
+        out[0] = m[0];
+        out[4] = m[4];
+        out[8] = m[8];
+
+        float tmp = m[1];
+        out[1] = m[3];
+        out[3] = tmp;
+
+        tmp = m[2];
+        out[2] = m[6];
+        out[6] = tmp;
+
+        tmp = m[5];
+        out[5] = m[7];
+        out[7] = tmp;
+    }
 };
 
 }; // namespace yasim
