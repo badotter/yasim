@@ -1,39 +1,68 @@
 @echo off
 REM build.bat - Windows batch script for compiling C++ to WASM
-REM Requires Emscripten SDK to be installed and activated
+REM New directory structure: src/ contains existing code, src/YASim/ contains YASim files
 
 echo Building YASim WASM module...
 
-REM Check if emcc is available (fixed to prevent nul file creation)
+REM Check if emcc is already available
+where emcc >NUL 2>&1
+if %ERRORLEVEL% equ 0 (
+    echo Emscripten already active
+    goto :compile
+)
+
+echo Emscripten not active, setting up environment...
+
+REM Set up Emscripten environment
+call D:/flightgear/emscriptem/emsdk activate latest
+call D:/flightgear/emscriptem/emsdk_env.bat
+
+REM If emsdk_env didn't work, manually add to PATH
 where emcc >NUL 2>&1
 if %ERRORLEVEL% neq 0 (
-    echo Error: emcc not found. Please install and activate Emscripten SDK.
+    echo emsdk_env didn't work, trying manual PATH setup...
+    set PATH=D:/flightgear/emscriptem/upstream/emscripten;%PATH%
+)
+
+REM Final check
+where emcc >NUL 2>&1
+if %ERRORLEVEL% neq 0 (
+    echo Error: emcc still not found
     echo.
-    echo Installation steps:
-    echo 1. git clone https://github.com/emscripten-core/emsdk.git
-    echo 2. cd emsdk
-    echo 3. emsdk install latest
-    echo 4. emsdk activate latest
-    echo 5. emsdk_env.bat
-    echo.
+    echo Expected location: D:/flightgear/emscriptem/upstream/emscripten/emcc.exe
+    echo Please verify this file exists
+    dir D:/flightgear/emscriptem/upstream/emscripten/emcc*
     pause
     exit /b 1
 )
 
-REM Compile C++ to WASM
-echo Compiling main.cpp, ls_matrix.c, vector_math.c, and flightgear_state.c to yasim.js...
-emcc main.cpp ls_matrix.c vector_math.c flightgear_state.c -o yasim.js ^
-    -O3 ^
-    -s WASM=1 ^
-    -s EXPORTED_RUNTIME_METHODS=['ccall','cwrap'] ^
-    -s ALLOW_MEMORY_GROWTH=1 ^
-    -s MODULARIZE=1 ^
-    -s EXPORT_NAME="'YasimModule'" ^
-    -s ASSERTIONS=1 ^
-    --bind
+echo Emscripten activated successfully
+emcc --version
+
+:compile
+REM Compile C++ to WASM with new directory structure
+echo Compiling with new directory structure: src/ and src/YASim/...
+emcc src/main.cpp src/ls_matrix.c src/vector_math.c src/flightgear_state.c ^
+     src/YASim/yasim-common.cpp src/YASim/Math.cpp src/YASim/Version.cpp ^
+     src/YASim/RigidBody.cpp src/YASim/Integrator.cpp src/YASim/Atmosphere.cpp ^
+     -o yasim.js ^
+     -Isrc -Isrc/YASim ^
+     -O3 -s WASM=1 -s EXPORTED_RUNTIME_METHODS=['ccall','cwrap'] ^
+     -s ALLOW_MEMORY_GROWTH=1 -s MODULARIZE=1 ^
+     -s EXPORT_NAME="'YasimModule'" -s ASSERTIONS=1 --bind
 
 if %ERRORLEVEL% neq 0 (
     echo Error: Compilation failed!
+    echo.
+    echo Make sure you have the following directory structure:
+    echo   src/main.cpp
+    echo   src/ls_matrix.c
+    echo   src/vector_math.c  
+    echo   src/flightgear_state.c
+    echo   src/YASim/yasim-common.cpp
+    echo   src/YASim/Math.cpp
+    echo   src/YASim/ (other YASim files)
+    echo.
     pause
     exit /b 1
 )
@@ -44,7 +73,7 @@ if exist yasim.js echo   - yasim.js
 if exist yasim.wasm echo   - yasim.wasm
 echo.
 
-REM Test if Node.js is available for testing (fixed redirection)
+REM Test if Node.js is available for testing
 where node >NUL 2>&1
 if %ERRORLEVEL% equ 0 (
     echo Testing WASM module with Node.js...
