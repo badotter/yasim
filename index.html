@@ -402,15 +402,8 @@
                     try {
                         
                         const xmlPtr = stringToWasm(xmlContent);
-
-                        // Call the WASM function
                         const result = Module._yasim_load_xml_string(xmlPtr);
-
-                        // Free memory when done
                         Module._free(xmlPtr);
-
-                        // Call the WASM function to load the XML
-                        //const result = Module._yasim_load_xml_string(xmlContent);
                         
                         if (result === 1) {
                             addToConsole('✅ XML Aircraft loaded successfully!');

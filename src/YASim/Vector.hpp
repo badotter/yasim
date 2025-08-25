@@ -51,35 +51,39 @@ inline int Vector::add(void* p)
     return _sz++;
 }
 
+
 inline void* Vector::get(int i) const
 {
+    if (i < 0 || i >= _sz) {
+        printf("VECTOR BOUNDS ERROR: get(%d) but size is %d\n", i, _sz);
+        printf("Vector address: %p, _array: %p\n", (void*)this, (void*)_array);
+        fflush(stdout);
+        // Print a stack trace hint
+        printf("This Vector access is out of bounds!\n");
+        fflush(stdout);
+    }
     assert((i >= 0) && (i < _sz));
     return _array[i];
 }
 
 inline void Vector::set(int i, void* p)
 {
+    if (i < 0 || i >= _sz) {
+        printf("VECTOR BOUNDS ERROR: set(%d) but size is %d\n", i, _sz);
+        printf("Vector address: %p, _array: %p\n", (void*)this, (void*)_array);
+        fflush(stdout);
+    }
     assert((i >= 0) && (i < _sz));
     _array[i] = p;
 }
 
-inline int Vector::size() const
-{
-    return _sz;
-}
-
-inline bool Vector::empty() const
-{
-    return _sz == 0;
-}
-
-inline void Vector::clear()
-{
-    _sz = 0;  // Don't delete the array, just reset size
-}
-
 inline void* Vector::remove(int i)
 {
+    if (i < 0 || i >= _sz) {
+        printf("VECTOR BOUNDS ERROR: remove(%d) but size is %d\n", i, _sz);
+        printf("Vector address: %p, _array: %p\n", (void*)this, (void*)_array);
+        fflush(stdout);
+    }
     assert((i >= 0) && (i < _sz));
     void* obj = _array[i];
     
@@ -100,6 +104,21 @@ inline void Vector::realloc()
         array[i] = _array[i];
     delete[] _array;
     _array = array;
+}
+
+inline int Vector::size() const
+{
+    return _sz;
+}
+
+inline bool Vector::empty() const
+{
+    return _sz == 0;
+}
+
+inline void Vector::clear()
+{
+    _sz = 0;  // Don't delete the array, just reset size
 }
 
 }; // namespace yasim

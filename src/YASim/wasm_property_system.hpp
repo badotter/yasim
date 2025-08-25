@@ -90,7 +90,7 @@ public:
     SGPropertyNode_ptr getChild(const char* name, int index, int always_create) {
         // Third parameter is always 1 (true) in SimGear calls
         bool create = (always_create != 0);
-        WASMPropertyNode* raw = getChild(name, index, create);
+        WASMPropertyNode* raw = getChild(name, index, false);
         return raw ? SGPropertyNode_ptr(raw, [](WASMPropertyNode*){}) : nullptr;
     }
     

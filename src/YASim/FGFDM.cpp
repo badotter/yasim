@@ -126,8 +126,189 @@ void FGFDM::init()
 {
     //reset id generator, needed on simulator reset/re-init
     Surface::resetIDgen();
-    _turb_magnitude_norm = SGPropertyNode_ptr(fgGetNode("/environment/turbulence/magnitude-norm", true));
-    _turb_rate_hz        = SGPropertyNode_ptr(fgGetNode("/environment/turbulence/rate-hz", true));
+
+    // Turbulence nodes
+    WASMPropertyNode* temp_turb_mag = fgGetNode("/environment/turbulence/magnitude-norm", true);
+    _turb_magnitude_norm = SGPropertyNode_ptr(temp_turb_mag, [](WASMPropertyNode*){});
+
+    WASMPropertyNode* temp_turb_rate = fgGetNode("/environment/turbulence/rate-hz", true);
+    _turb_rate_hz = SGPropertyNode_ptr(temp_turb_rate, [](WASMPropertyNode*){});
+
+    // YASim root node
+    WASMPropertyNode* temp_yasimN = fgGetNode("/fdm/yasim", true);
+    _yasimN = SGPropertyNode_ptr(temp_yasimN, [](WASMPropertyNode*){});
+
+    WASMPropertyNode* temp_gross_weight = _yasimN->getNode("gross-weight-lbs", true);
+    _gross_weight_lbs = SGPropertyNode_ptr(temp_gross_weight, [](WASMPropertyNode*){});
+
+    // alias to older name
+    WASMPropertyNode* temp_alias = fgGetNode("/yasim/gross-weight-lbs", true);
+    SGPropertyNode_ptr(temp_alias, [](WASMPropertyNode*){})->alias(_gross_weight_lbs.get(), false);
+
+    // write compile-time information
+    WASMPropertyNode* temp_config_version = _yasimN->getNode("config-version", true);
+    SGPropertyNode_ptr(temp_config_version, [](WASMPropertyNode*){})->setIntValue(_airplane.getVersion());
+
+    WASMPropertyNode* temp_cg_x_min = _yasimN->getNode("model/cg-x-min", true);
+    SGPropertyNode_ptr(temp_cg_x_min, [](WASMPropertyNode*){})->setFloatValue(_airplane.getCGHardLimitXMin());
+
+    WASMPropertyNode* temp_cg_x_max = _yasimN->getNode("model/cg-x-max", true);
+    SGPropertyNode_ptr(temp_cg_x_max, [](WASMPropertyNode*){})->setFloatValue(_airplane.getCGHardLimitXMax());
+
+    // prepare nodes for runtime write
+    WASMPropertyNode* temp_cg_x = _yasimN->getNode("cg-x-m", true);
+    _cg_x = SGPropertyNode_ptr(temp_cg_x, [](WASMPropertyNode*){});
+
+    WASMPropertyNode* temp_cg_xmacN = _yasimN->getNode("cg-x-mac", true);
+    _cg_xmacN = SGPropertyNode_ptr(temp_cg_xmacN, [](WASMPropertyNode*){});
+
+    WASMPropertyNode* temp_cg_y = _yasimN->getNode("cg-y-m", true);
+    _cg_y = SGPropertyNode_ptr(temp_cg_y, [](WASMPropertyNode*){});
+
+    WASMPropertyNode* temp_cg_z = _yasimN->getNode("cg-z-m", true);
+    _cg_z = SGPropertyNode_ptr(temp_cg_z, [](WASMPropertyNode*){});
+
+    WASMPropertyNode* temp_vxN = _yasimN->getNode("velocities/v-x", true);
+    _vxN = SGPropertyNode_ptr(temp_vxN, [](WASMPropertyNode*){});
+
+    WASMPropertyNode* temp_vyN = _yasimN->getNode("velocities/v-y", true);
+    _vyN = SGPropertyNode_ptr(temp_vyN, [](WASMPropertyNode*){});
+
+    WASMPropertyNode* temp_vzN = _yasimN->getNode("velocities/v-z", true);
+    _vzN = SGPropertyNode_ptr(temp_vzN, [](WASMPropertyNode*){});
+
+    WASMPropertyNode* temp_vrxN = _yasimN->getNode("velocities/vrot-x", true);
+    _vrxN = SGPropertyNode_ptr(temp_vrxN, [](WASMPropertyNode*){});
+
+    WASMPropertyNode* temp_vryN = _yasimN->getNode("velocities/vrot-y", true);
+    _vryN = SGPropertyNode_ptr(temp_vryN, [](WASMPropertyNode*){});
+
+    WASMPropertyNode* temp_vrzN = _yasimN->getNode("velocities/vrot-z", true);
+    _vrzN = SGPropertyNode_ptr(temp_vrzN, [](WASMPropertyNode*){});
+
+    WASMPropertyNode* temp_axN = _yasimN->getNode("accelerations/a-x", true);
+    _axN = SGPropertyNode_ptr(temp_axN, [](WASMPropertyNode*){});
+
+    WASMPropertyNode* temp_ayN = _yasimN->getNode("accelerations/a-y", true);
+    _ayN = SGPropertyNode_ptr(temp_ayN, [](WASMPropertyNode*){});
+
+    WASMPropertyNode* temp_azN = _yasimN->getNode("accelerations/a-z", true);
+    _azN = SGPropertyNode_ptr(temp_azN, [](WASMPropertyNode*){});
+
+    WASMPropertyNode* temp_arxN = _yasimN->getNode("accelerations/arot-x", true);
+    _arxN = SGPropertyNode_ptr(temp_arxN, [](WASMPropertyNode*){});
+
+    WASMPropertyNode* temp_aryN = _yasimN->getNode("accelerations/arot-y", true);
+    _aryN = SGPropertyNode_ptr(temp_aryN, [](WASMPropertyNode*){});
+
+    WASMPropertyNode* temp_arzN = _yasimN->getNode("accelerations/arot-z", true);
+    _arzN = SGPropertyNode_ptr(temp_arzN, [](WASMPropertyNode*){});
+
+    // Fuel fraction
+    _airplane.setFuelFraction(fgGetFloat("/sim/fuel-fraction", 1));
+
+    printf("starting thruster property setup...\n");
+    // stash engine/thruster properties
+    _thrust_props.clear();
+    for (int i = 0; i < _thrusters.size(); i++) {
+        WASMPropertyNode* temp_node = fgGetNode("engines/engine", i, true);
+        SGPropertyNode_ptr node(temp_node, [](WASMPropertyNode*){});
+        Thruster* t = ((EngRec*)_thrusters.get(i))->eng;
+
+        ThrusterProps tp;
+
+        printf("getting running...\n");
+        tp._running       = node->getChild("running", 0, 1);
+        printf("getting cranking...\n");
+        tp._cranking      = node->getChild("cranking", 0, 1);
+        printf("getting prop thrust...\n");
+        tp._prop_thrust   = node->getChild("prop-thrust", 0, 1);
+        printf("getting thrust lbs...\n");
+        tp._thrust_lbs    = node->getChild("thrust-lbs", 0, 1);
+        printf("getting fuel flow gph...\n");
+        tp._fuel_flow_gph = node->getChild("fuel-flow-gph", 0, 1);
+
+        printf("getting prop engines...\n");
+        if(t->getPropEngine()) {
+            tp._rpm        = node->getChild("rpm", 0, 1);
+            tp._torque_ftlb= node->getChild("torque-ftlb", 0, 1);
+
+            PropEngine* p = t->getPropEngine();
+            if(p->getEngine()->isPistonEngine()) {
+                tp._mp_osi             = node->getChild("mp-osi", 0, 1);
+                tp._mp_inhg            = node->getChild("mp-inhg", 0, 1);
+                tp._egt_degf           = node->getChild("egt-degf", 0, 1);
+                tp._oil_temperature_degf = node->getChild("oil-temperature-degf", 0, 1);
+                tp._boost_gauge_inhg     = node->getChild("boost-gauge-inhg", 0, 1);
+            } else if(p->getEngine()->isTurbineEngine()) {
+                tp._n2 = SGPropertyNode_ptr(node->getChild("n2", 0, true), [](WASMPropertyNode*){});
+            }
+        }
+
+        printf("getting jets...\n");
+        if(t->getJet()) {
+            tp._n1        = node->getChild("n1", 0, 1);
+            tp._n2        = node->getChild("n2", 0, 1);
+            tp._epr       = node->getChild("epr", 0, 1);
+            tp._egt_degf  = node->getChild("egt-degf", 0, 1);
+        }
+        _thrust_props.push_back(tp);
+    }
+
+    printf("starting fuel property setup...\n");
+    // stash fuel properties
+   _fuel_props.clear();
+    for(int i=0; i<_airplane.numThrusters(); i++) {
+        WASMPropertyNode* temp_e = fgGetNode("engines/engine", i, true);
+        SGPropertyNode_ptr e(temp_e, [](WASMPropertyNode*){});
+
+        FuelProps f;
+        f._out_of_fuel       = e->getChild("out-of-fuel", 0, 1);
+        f._fuel_consumed_lbs = e->getChild("fuel-consumed-lbs", 0, 1);
+
+        _fuel_props.push_back(f);
+    }
+
+    printf("starting tank property setup...\n");
+    // initialize tanks
+    _tank_level_lbs.clear();
+    for (int i = 0; i < _airplane.numTanks(); i++) {
+        char buf[256];
+        snprintf(buf, 256, "/consumables/fuel/tank[%d]/level-lbs", i);
+        fgSetDouble(buf, _airplane.getFuel(i) * KG2LBS);
+
+        WASMPropertyNode* temp_tank = fgGetNode(buf, true);
+        _tank_level_lbs.push_back(SGPropertyNode_ptr(temp_tank, [](WASMPropertyNode*){}));
+
+        double density = _airplane.getFuelDensity(i);
+        snprintf(buf, 256, "/consumables/fuel/tank[%d]/density-ppg", i);
+        fgSetDouble(buf, density * (KG2LBS / CM2GALS));
+
+        snprintf(buf, 256, "/consumables/fuel/tank[%d]/capacity-gal_us", i);
+        fgSetDouble(buf, CM2GALS * _airplane.getTankCapacity(i) / density);
+    }
+
+    if (fgGetBool("respect-external-gear-state") == false) {
+        fgSetBool("/controls/gear/gear-down", true);
+    }
+
+    _airplane.getModel()->setTurbulence(_turb);
+}
+
+
+
+/*
+void FGFDM::init()
+{
+    //reset id generator, needed on simulator reset/re-init
+    Surface::resetIDgen();
+
+    
+    WASMPropertyNode* temp_turb_mag = fgGetNode("/environment/turbulence/magnitude-norm", true);
+    _turb_magnitude_norm = SGPropertyNode_ptr(temp_turb_mag, [](WASMPropertyNode*){});
+
+    WASMPropertyNode* temp_turb_rate = fgGetNode("/environment/turbulence/rate-hz", true);
+    _turb_rate_hz        = SGPropertyNode_ptr(temp_turb_rate, [](WASMPropertyNode*){});
 
     _yasimN = SGPropertyNode_ptr(fgGetNode("/fdm/yasim", true));
     _gross_weight_lbs = SGPropertyNode_ptr(_yasimN->getNode("gross-weight-lbs", true));
@@ -239,7 +420,7 @@ void FGFDM::init()
     }
 
     _airplane.getModel()->setTurbulence(_turb);
-}
+}*/
 
 void FGFDM::endElement(const char* name)
 {
@@ -334,6 +515,159 @@ void FGFDM::startElement(const char* name, const XMLAttributes &a)
         exit(1);
     }
 } // startElement
+
+bool FGFDM::loadAircraftFromXML(const std::string& xml) {
+    printf("=== FGFDM Loading Aircraft from XML ===\n");
+    printf("XML content length: %d characters\n", (int)xml.length());
+
+    try {
+        // Parse the XML using existing TinyXML2 infrastructure
+        if (!doc) {
+            doc = new tinyxml2::XMLDocument();
+        } else {
+            doc->Clear();
+        }
+
+        tinyxml2::XMLError err = doc->Parse(xml.c_str());
+        if (err != XML_SUCCESS) {
+            printf("TinyXML2 parse error: %s\n", doc->ErrorStr());
+            return false;
+        }
+        
+        root = doc->RootElement();
+        if (!root) {
+            printf("XML has no root element\n");
+            return false;
+        }
+
+        // Debug: Print XML structure before parsing
+        printf("=== XML Structure Analysis ===\n");
+        printf("Root element: <%s>\n", root->Name());
+        
+        // Count and list root's direct children
+        int childCount = 0;
+        for (XMLElement* child = root->FirstChildElement(); child; child = child->NextSiblingElement()) {
+            childCount++;
+            printf("  Child %d: <%s>", childCount, child->Name());
+            
+            // Show attributes for this child
+            int attrCount = 0;
+            for (const XMLAttribute* attr = child->FirstAttribute(); attr; attr = attr->Next()) {
+                if (attrCount == 0) printf(" (");
+                printf("%s=\"%s\"", attr->Name(), attr->Value());
+                attrCount++;
+                if (attr->Next()) printf(", ");
+            }
+            if (attrCount > 0) printf(")");
+            printf("\n");
+        }
+        printf("Total direct children: %d\n", childCount);
+        
+        // Check airplane state before parsing
+        printf("=== Airplane State Before Parsing ===\n");
+        printf("Empty weight: %.2f kg\n", _airplane.getEmptyWeight());
+        printf("Has wing: %s\n", _airplane.hasWing() ? "yes" : "no");
+        printf("Version: %d\n", _airplane.getVersion());
+
+        printf("Parsing XML elements...\n");
+        
+        // Parse the XML tree using existing startElement/endElement methods
+        std::function<void(XMLElement*)> traverse = [&](XMLElement* elem) {
+            if (!elem) return;
+
+            // Create attributes wrapper for compatibility
+            class TinyXMLAttributes : public XMLAttributes {
+            private:
+                const XMLElement* _elem;
+            public:
+                TinyXMLAttributes(const XMLElement* elem) : _elem(elem) {}
+                
+                virtual const char* getValue(const char* name) const override {
+                    return _elem->Attribute(name);
+                }
+                virtual bool hasAttribute(const char* name) const override {
+                    return _elem->Attribute(name) != nullptr;
+                }
+                virtual int size() const override {
+                    int count = 0;
+                    for (const XMLAttribute* attr = _elem->FirstAttribute(); attr; attr = attr->Next()) {
+                        count++;
+                    }
+                    return count;
+                }
+                virtual const char* getName(int i) const override {
+                    int count = 0;
+                    for (const XMLAttribute* attr = _elem->FirstAttribute(); attr; attr = attr->Next()) {
+                        if (count == i) return attr->Name();
+                        count++;
+                    }
+                    return nullptr;
+                }
+                virtual const char* getValue(int i) const override {
+                    int count = 0;
+                    for (const XMLAttribute* attr = _elem->FirstAttribute(); attr; attr = attr->Next()) {
+                        if (count == i) return attr->Value();
+                        count++;
+                    }
+                    return nullptr;
+                }
+            };
+
+            TinyXMLAttributes attrs(elem);
+            printf("Processing element: <%s>\n", elem->Name());
+            startElement(elem->Name(), attrs);
+
+            // Recurse into children
+            for (XMLElement* child = elem->FirstChildElement(); child; child = child->NextSiblingElement()) {
+                traverse(child);
+            }
+
+            endElement(elem->Name());
+        };
+
+        traverse(root);
+        printf("Finished parsing XML elements\n");
+
+        // Check airplane state after parsing
+        printf("=== Airplane State After Parsing ===\n");
+        printf("Empty weight: %.2f kg\n", _airplane.getEmptyWeight());
+        printf("Has wing: %s\n", _airplane.hasWing() ? "yes" : "no");
+        printf("Has tail: %s\n", _airplane.getTail() ? "yes" : "no");
+        printf("Number of gears: %d\n", _airplane.numGear());
+        printf("Number of thrusters: %d\n", _airplane.numThrusters());
+        printf("Number of tanks: %d\n", _airplane.numTanks());
+        printf("Version: %d\n", _airplane.getVersion());
+
+        // Compile the aircraft with verbose output
+        printf("Compiling aircraft model...\n");
+        _airplane.compile(true);  // true for verbose
+        
+        // Check for compilation errors
+        const char* failMsg = _airplane.getFailureMsg();
+        if (failMsg) {
+            printf("Aircraft compilation failed: %s\n", failMsg);
+            return false;
+        }
+        
+        printf("Aircraft compilation successful!\n");
+        printf("Solution iterations: %d\n", _airplane.getSolutionIterations());
+        printf("Drag coefficient: %.6f\n", _airplane.getDragCoefficient());
+        
+        // Initialize the FDM
+        printf("Initiaaalizing FDM...\n");
+        init();
+        
+        printf("YASim FDM with XML aircraft loaded successfully!\n");
+        return true;
+        
+    } catch (const std::exception& e) {
+        printf("Error loading XML aircraft: %s\n", e.what());
+        return false;
+    } catch (...) {
+        printf("Unknown error loading XML aircraft\n");
+        return false;
+    }
+}
 
 void FGFDM::parseAirplane(const XMLAttributes* a)
 {

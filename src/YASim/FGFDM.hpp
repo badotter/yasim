@@ -38,7 +38,7 @@ public:
 
     Airplane* getAirplane();
 
-    
+    bool loadAircraftFromXML(const std::string& xml);
 
     // XML parsing callback from XMLVisitor
     virtual void startElement(const char* name, const XMLAttributes &atts);
@@ -55,7 +55,7 @@ public:
 
     XMLDocument* doc;
     XMLElement* root;
-    
+
 private:
 
     struct EngRec {

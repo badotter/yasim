@@ -16,7 +16,7 @@ class Gear;
 class Hook;
 class Launchbar;
 class Thruster;
-class Hitch;
+//class Hitch;
 
 /// The Airplane class ties together the different components
 class Airplane : public Version {
@@ -60,7 +60,7 @@ public:
     void addLaunchbar(Launchbar* l) { _model.addLaunchbar(l); }
     void addThruster(Thruster* thruster, float mass, const float* cg);
     void addBallast(const float* pos, float mass);
-    void addHitch(Hitch* h) { _model.addHitch(h); }
+    //void addHitch(Hitch* h) { _model.addHitch(h); }
 
     int  addWeight(const float* pos, float size);
     void setWeight(int handle, float mass);
@@ -77,8 +77,8 @@ public:
     int numGear() const { return _gears.size(); }
     Gear* getGear(int g) { return ((GearRec*)_gears.get(g))->gear; }
     Hook* getHook() const { return _model.getHook(); }
-    int numHitches() const { return _hitches.size(); }
-    Hitch* getHitch(int h);
+    //int numHitches() const { return _hitches.size(); }
+    //Hitch* getHitch(int h);
     Rotorgear* getRotorgear() { return _model.getRotorgear(); }
     Launchbar* getLaunchbar() const { return _model.getLaunchbar(); }
 
@@ -252,7 +252,7 @@ private:
     Vector _contacts; // non-gear ground contact points
     Vector _weights;
     Vector _surfs; // NON-wing Surfaces
-    Vector _hitches; //for airtow and winch
+    //Vector _hitches; //for airtow and winch
 
     Vector _solveWeights;
 

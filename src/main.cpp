@@ -118,102 +118,6 @@ void debugPrintXML(XMLElement* elem, int depth = 0) {
     printf("</%s>\n", elem->Name());
 }
 
-//XML parser using TinyXML2
-void parseXMLContent(const std::string& xml, yasim::FGFDM* fdm) {
-    if (!fdm->doc) {
-        fdm->doc = new tinyxml2::XMLDocument();
-    } else {
-        fdm->doc->Clear(); // clear any previous XML
-    }
-
-    // Parse directly into FGFDM's doc
-    tinyxml2::XMLError err = fdm->doc->Parse(xml.c_str());
-    if (err != XML_SUCCESS) {
-        printf("TinyXML2 parse error: %s\n", fdm->doc->ErrorStr());
-        throw std::runtime_error("XML parsing failed");
-    }
-    fdm->root = fdm->doc->RootElement();
-
-    // Recursive lambda to walk nodes
-    std::function<void(XMLElement*)> traverse =
-        [&](XMLElement* elem) {
-            if (!elem) return;
-
-            // Collect attributes
-            SimpleXMLAttributes attrs;
-            for (const XMLAttribute* attr = elem->FirstAttribute(); attr; attr = attr->Next()) {
-                attrs.addAttribute(attr->Name(), attr->Value());
-            }
-
-            // Notify FDM of start element
-            fdm->startElement(elem->Name(), attrs);
-            printf("Started element: %s\n", elem->Name());
-
-            // Recurse into children
-            for (XMLElement* child = elem->FirstChildElement(); child; child = child->NextSiblingElement()) {
-                traverse(child);
-            }
-
-            // Notify FDM of end element
-            fdm->endElement(elem->Name());
-        };
-
-    // Start at root
-    XMLElement* root = fdm->doc->RootElement();
-    if (!root) {
-        throw std::runtime_error("XML has no root element");
-    }
-
-    traverse(root);
-}
-
-// Simple XML parser - fuck this noise
-/*
-void parseXMLContent(const std::string& xml, yasim::FGFDM* fdm) {
-    std::istringstream stream(xml);
-    std::string line;
-    
-    while (std::getline(stream, line)) {
-        // Skip comments and empty lines
-        if (line.find("<!--") != std::string::npos || line.empty()) continue;
-        
-        // Look for opening tags
-        size_t start = line.find('<');
-        size_t end = line.find('>');
-        
-        if (start != std::string::npos && end != std::string::npos && start < end) {
-            std::string tag_content = line.substr(start + 1, end - start - 1);
-            
-            // Skip closing tags
-            if (tag_content[0] == '/') continue;
-            
-            // Parse tag name and attributes
-            std::istringstream tag_stream(tag_content);
-            std::string tag_name;
-            tag_stream >> tag_name;
-            
-            SimpleXMLAttributes attrs;
-            std::string attr_pair;
-            while (tag_stream >> attr_pair) {
-                size_t eq_pos = attr_pair.find('=');
-                if (eq_pos != std::string::npos) {
-                    std::string name = attr_pair.substr(0, eq_pos);
-                    std::string value = attr_pair.substr(eq_pos + 1);
-                    
-                    // Remove quotes
-                    if (value.front() == '"' && value.back() == '"') {
-                        value = value.substr(1, value.length() - 2);
-                    }
-                    
-                    attrs.addAttribute(name, value);
-                }
-            }
-            
-            printf("Parsing XML element: %s\n", tag_name.c_str());
-            fdm->startElement(tag_name.c_str(), attrs);
-        }
-    }
-}*/
 
 // Wrap all WASM exports in extern "C" to prevent name mangling
 extern "C" {
@@ -1337,7 +1241,7 @@ void yasim_print_report() {
         printf("Aircraft compiled successfully!\n");
     }
 }
-
+/*
 EMSCRIPTEN_KEEPALIVE
 int yasim_load_xml_aircraft(const char* xml_content) {
     if (!g_fdm) {
@@ -1351,7 +1255,7 @@ int yasim_load_xml_aircraft(const char* xml_content) {
     try {
         // Parse the XML and configure the aircraft
         printf("Parsing content...\n");
-        parseXMLContent(std::string(xml_content), g_fdm);
+        g_fdm->parseXMLString(std::string(xml_content));
         printf("Finished parsing content!!\n");
 
         //printf("root element name: %s!!\n", g_fdm->getRootElement()->Name());
@@ -1363,7 +1267,7 @@ int yasim_load_xml_aircraft(const char* xml_content) {
         // Compile the aircraft
         printf("Compiling aircraft model...\n");
         yasim::Airplane* airplane = g_fdm->getAirplane();
-        airplane->compile();
+        airplane->compile(true);
         
         // Check for compilation errors
         const char* failMsg = airplane->getFailureMsg();
@@ -1390,12 +1294,23 @@ int yasim_load_xml_aircraft(const char* xml_content) {
         printf("Unknown error loading XML aircraft\n");
         return 0;
     }
-}
+}*/
 
 // Helper function to load XML from a string (for browser File API)
 EMSCRIPTEN_KEEPALIVE
 int yasim_load_xml_string(const char* xml_string) {
-    return yasim_load_xml_aircraft(xml_string);
+    if (!g_fdm) {
+        printf("Error: YASim FDM not initialized. Call yasim_init() first.\n");
+        return 0;
+    }
+    
+    bool success = g_fdm->loadAircraftFromXML(std::string(xml_string));
+    if (success) {
+        g_yasim_initialized = true;
+        return 1;
+    } else {
+        return 0;
+    }
 }
 
 }
