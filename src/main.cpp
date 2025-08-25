@@ -5,6 +5,9 @@
 #include <string>
 #include <sstream>
 
+#include "tinyxml2.h"
+using namespace tinyxml2;
+
 // Include FlightGear-compatible libraries
 extern "C" {
 #include "ls_matrix.h"
@@ -80,7 +83,92 @@ public:
     virtual const char* getName(int i) const override { return nullptr; }  // Not implemented
 };
 
-// Simple XML parser
+void debugPrintXML(XMLElement* elem, int depth = 0) {
+    printf("Debug print xml???\n");
+    if (!elem) return;
+    printf("Got an elem... %s \n", elem->Name());
+
+    // Indentation for readability
+    for (int i = 0; i < depth; i++) printf("  ");
+
+    // Print element name
+    printf("<%s", elem->Name());
+
+    // Print attributes
+    for (const XMLAttribute* attr = elem->FirstAttribute(); attr; attr = attr->Next()) {
+        printf(" %s=\"%s\"", attr->Name(), attr->Value());
+    }
+
+    printf(">");
+
+    // If it has text, print it
+    if (elem->GetText()) {
+        printf("%s", elem->GetText());
+    }
+
+    printf("\n");
+
+    // Recurse into children
+    for (XMLElement* child = elem->FirstChildElement(); child; child = child->NextSiblingElement()) {
+        debugPrintXML(child, depth + 1);
+    }
+
+    // Closing tag
+    for (int i = 0; i < depth; i++) printf("  ");
+    printf("</%s>\n", elem->Name());
+}
+
+//XML parser using TinyXML2
+void parseXMLContent(const std::string& xml, yasim::FGFDM* fdm) {
+    if (!fdm->doc) {
+        fdm->doc = new tinyxml2::XMLDocument();
+    } else {
+        fdm->doc->Clear(); // clear any previous XML
+    }
+
+    // Parse directly into FGFDM's doc
+    tinyxml2::XMLError err = fdm->doc->Parse(xml.c_str());
+    if (err != XML_SUCCESS) {
+        printf("TinyXML2 parse error: %s\n", fdm->doc->ErrorStr());
+        throw std::runtime_error("XML parsing failed");
+    }
+    fdm->root = fdm->doc->RootElement();
+
+    // Recursive lambda to walk nodes
+    std::function<void(XMLElement*)> traverse =
+        [&](XMLElement* elem) {
+            if (!elem) return;
+
+            // Collect attributes
+            SimpleXMLAttributes attrs;
+            for (const XMLAttribute* attr = elem->FirstAttribute(); attr; attr = attr->Next()) {
+                attrs.addAttribute(attr->Name(), attr->Value());
+            }
+
+            // Notify FDM of start element
+            fdm->startElement(elem->Name(), attrs);
+            printf("Started element: %s\n", elem->Name());
+
+            // Recurse into children
+            for (XMLElement* child = elem->FirstChildElement(); child; child = child->NextSiblingElement()) {
+                traverse(child);
+            }
+
+            // Notify FDM of end element
+            fdm->endElement(elem->Name());
+        };
+
+    // Start at root
+    XMLElement* root = fdm->doc->RootElement();
+    if (!root) {
+        throw std::runtime_error("XML has no root element");
+    }
+
+    traverse(root);
+}
+
+// Simple XML parser - fuck this noise
+/*
 void parseXMLContent(const std::string& xml, yasim::FGFDM* fdm) {
     std::istringstream stream(xml);
     std::string line;
@@ -125,7 +213,7 @@ void parseXMLContent(const std::string& xml, yasim::FGFDM* fdm) {
             fdm->startElement(tag_name.c_str(), attrs);
         }
     }
-}
+}*/
 
 // Wrap all WASM exports in extern "C" to prevent name mangling
 extern "C" {
@@ -1259,12 +1347,19 @@ int yasim_load_xml_aircraft(const char* xml_content) {
     
     printf("=== Loading Aircraft from XML ===\n");
     printf("XML content length: %d characters\n", (int)strlen(xml_content));
-    printf("XML content preview (first 200 chars):\n%.200s\n", xml_content);
 
     try {
         // Parse the XML and configure the aircraft
+        printf("Parsing content...\n");
         parseXMLContent(std::string(xml_content), g_fdm);
-        
+        printf("Finished parsing content!!\n");
+
+        //printf("root element name: %s!!\n", g_fdm->getRootElement()->Name());
+        // Debug print the XML structure
+        printf("=== Parsed XML Structure ===\n");
+        debugPrintXML(g_fdm->root,0);
+        printf("==============================\n");
+
         // Compile the aircraft
         printf("Compiling aircraft model...\n");
         yasim::Airplane* airplane = g_fdm->getAirplane();

@@ -42,7 +42,8 @@ emcc --version
 :compile
 REM Compile C++ to WASM with new directory structure
 echo Compiling with new directory structure: src/ and src/YASim/...
-emcc src/main.cpp src/ls_matrix.c src/vector_math.c src/flightgear_state.c src/YASim/wasm_property_system.cpp ^
+emcc src/main.cpp src/ls_matrix.c src/vector_math.c src/tinyxml2.cpp ^
+     src/flightgear_state.c src/YASim/wasm_property_system.cpp ^
      src/YASim/yasim-common.cpp src/YASim/Math.cpp src/YASim/Version.cpp src/YASim/FGFDM.cpp ^
      src/YASim/RigidBody.cpp src/YASim/Integrator.cpp src/YASim/FGGround.cpp ^
      src/YASim/Surface.cpp src/YASim/Wing.cpp src/YASim/Ground.cpp src/YASim/Gear.cpp ^

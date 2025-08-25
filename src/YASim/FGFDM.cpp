@@ -37,7 +37,8 @@ namespace yasim {
 //     float fgGetFloat(char* name, float def) { return 0; }
 //     void fgSetFloat(char* name, float val) {}
 
-FGFDM::FGFDM()
+
+FGFDM::FGFDM() : doc(nullptr), root(nullptr)
 {
     // FIXME: read seed from somewhere?
     int seed = 0;
@@ -46,6 +47,7 @@ FGFDM::FGFDM()
 
 FGFDM::~FGFDM()
 {
+    delete doc;
     for(int i=0; i<_thrusters.size(); i++) {
         EngRec* er = (EngRec*)_thrusters.get(i);
         delete er->eng;
@@ -62,6 +64,23 @@ FGFDM::~FGFDM()
 
     delete _turb;
 }
+
+/*
+bool FGFDM::loadConfig(const char* filename) {
+    doc = new XMLDocument(filename);
+    if (!doc->LoadFile()) {
+        printf("Failed to load XML: %s\n", filename);
+        return false;
+    }
+
+    root = doc->RootElement();
+    if (!root) {
+        printf("No root element found in XML.\n");
+        return false;
+    }
+
+    return true;
+}*/
 
 void FGFDM::property_associations(
         std::function<void(const std::string& from, const std::string& to)> fn

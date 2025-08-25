@@ -153,13 +153,13 @@ public:
     virtual const char* getValue(int i) const = 0;
     virtual bool hasAttribute(const char* name) const = 0;
 };
-
+/*
 class XMLVisitor {
 public:
     virtual void startElement(const char* name, const XMLAttributes &atts) = 0;
     virtual void endElement(const char* name) = 0;
     virtual ~XMLVisitor() {}
-};
+};*/
 class WASMPropertyNode;
 // Minimal property node for WASM
 /*

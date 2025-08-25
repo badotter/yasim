@@ -8,6 +8,9 @@
 #include "Airplane.hpp"
 #include "Vector.hpp"
 
+#include "tinyxml2.h"
+using namespace tinyxml2;
+
 #include <map>
 #include <set>
 #include <string>
@@ -35,9 +38,14 @@ public:
 
     Airplane* getAirplane();
 
+    
+
     // XML parsing callback from XMLVisitor
     virtual void startElement(const char* name, const XMLAttributes &atts);
     virtual void endElement(const char* name);
+    XMLElement* getRootElement() { return root; }
+
+    //bool loadConfig(const char* filename);
 
     float getVehicleRadius(void) const { return _vehicle_radius; }
     
@@ -45,7 +53,11 @@ public:
             std::function<void(const std::string& from, const std::string& to)> fn
             );
 
+    XMLDocument* doc;
+    XMLElement* root;
+    
 private:
+
     struct EngRec {
         std::string prefix;
         Thruster* eng {nullptr};
