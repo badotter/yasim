@@ -109,12 +109,14 @@ void Model::initIteration()
     float lground[4];
     _s->planeGlobalToLocal(_global_ground, lground);
     float alt = Math::abs(lground[3]);
+    printf("initIteration, alt = %f  thrusters %d  gears %d\n", alt, _thrusters.size(), _gears.size());
 
     for(int i=0; i<_thrusters.size(); i++) {
         Thruster* t = (Thruster*)_thrusters.get(i);
         // Get the wind velocity at the thruster location
         float pos[3], v[3];
         t->getPosition(pos);
+        printf("initIteration, alt = %f  thruster pos = [%f, %f, %f]\n", alt, pos[0], pos[1], pos[2]);
         localWind(pos, _s, v, alt);
 
         t->setWind(v);

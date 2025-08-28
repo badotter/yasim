@@ -654,8 +654,20 @@ bool FGFDM::loadAircraftFromXML(const std::string& xml) {
         printf("Drag coefficient: %.6f\n", _airplane.getDragCoefficient());
         
         // Initialize the FDM
-        printf("Initiaaalizing FDM...\n");
+        printf("Initialiiizing FDM...\n");
         init();
+
+        //Somehow we need to set the initial position and velocity of the aircraft.
+        
+        /*
+        g_fdm->state.pos[0] = 0.0;    // x
+        g_fdm->state.pos[1] = 0.0;    // y
+        g_fdm->state.pos[2] = 1000.0; // altitude in meters
+        
+        g_fdm->state.vel[0] = 0.0;
+        g_fdm->state.vel[1] = 0.0;
+        g_fdm->state.vel[2] = 0.0;
+        */
         
         printf("YASim FDM with XML aircraft loaded successfully!\n");
         return true;
@@ -752,6 +764,7 @@ void FGFDM::getExternalInput(float dt)
     for(int i=0; i < cm->numProperties(); i++) {
         ControlMap::PropHandle *p = cm->getProperty(i);
         float val = fgGetFloat(p->name.c_str(), 0);
+        //printf("Got a control input: %s = %f\n", p->name.c_str(), val);
         cm->setInput(p->handle, val);
     }
     cm->applyControls(dt);

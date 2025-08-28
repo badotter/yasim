@@ -975,146 +975,148 @@ void yasim_cleanup() {
 }
 
 EMSCRIPTEN_KEEPALIVE
-int yasim_load_simple_aircraft() {
-    if (!g_fdm) {
-        printf("Error: YASim FDM not initialized. Call yasim_init() first.\n");
-        return 0;
+double yasim_step(double dt) {
+    if (!g_fdm || !g_yasim_initialized) {
+        printf("YASim not initialized\n");
+        return -1.0;
     }
     
-    printf("=== Creating Complete Test Aircraft ===\n");
+    // Input validation
+    if (std::isnan(dt) || dt <= 0.0 || dt > 1.0) {
+        printf("ERROR: Invalid dt parameter: %f\n", dt);
+        return -1.0;
+    }
     
     try {
         yasim::Airplane* airplane = g_fdm->getAirplane();
-        
-        // Set basic aircraft properties - realistic light aircraft
-        airplane->setEmptyWeight(600.0f); // 600 kg (about 1320 lbs)
-        airplane->setVersion("YASIM_VERSION_CURRENT");
-        
-        printf("Empty weight set: %.2f kg\n", airplane->getEmptyWeight());
-        
-        // Create approach configuration (MUST be defined before cruise)
-        airplane->setConfig(yasim::Airplane::Configuration::APPROACH, 
-                           30.0f,    // 30 m/s approach speed (about 60 knots)
-                           0.0f,     // sea level
-                           0.2f,     // 20% fuel
-                           0.0f,     // no glide angle
-                           8.0f * yasim::DEG2RAD);   // 8 degree AoA
-        
-        printf("Approach configuration set\n");
-        
-        // Create cruise configuration  
-        airplane->setConfig(yasim::Airplane::Configuration::CRUISE,
-                           70.0f,    // 70 m/s cruise speed (about 140 knots)
-                           1500.0f,  // 1500m altitude
-                           0.5f,     // 50% fuel
-                           0.0f);    // no glide angle
-        
-        printf("Cruise configuration set\n");
-        
-        // Add main wing - this is critical for YASim to work!
-        yasim::Wing* wing = airplane->getWing();
-        
-        float base[3] = {0.0f, 0.0f, 0.0f};    // Wing root at aircraft center
-        float chord = 1.5f;                     // 1.5m root chord
-        float length = 4.0f;                    // 4m half-span (8m total wingspan)
-        float taper = 0.6f;                     // Taper to 60% at tip
-        float sweep = 0.0f;                     // No sweep
-        float dihedral = 2.0f * yasim::DEG2RAD; // 2 degrees dihedral
-        float twist = -2.0f * yasim::DEG2RAD;   // 2 degrees washout
-        float camber = 0.05f;                   // 5% camber
-        float idrag = 1.0f;                     // Induced drag factor
-        float incidence = 1.0f * yasim::DEG2RAD; // 1 degree incidence
-        
-        int wingSection = wing->addWingSection(base, chord, length, taper, sweep, 
-                                              dihedral, twist, camber, idrag, incidence);
-        printf("Main wing section added: %d\n", wingSection);
-        
-        // Add horizontal stabilizer (tail) - YASim needs this for stability
-        yasim::Wing* hstab = airplane->getTail();
-        
-        float tail_base[3] = {-4.0f, 0.0f, 0.2f}; // 4m behind wing, slightly up
-        float tail_chord = 0.8f;                   // Smaller chord
-        float tail_span = 1.5f;                    // Smaller span
-        float tail_taper = 0.8f;
-        
-        int tailSection = hstab->addWingSection(tail_base, tail_chord, tail_span, tail_taper, 
-                                               0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f);
-        printf("Horizontal stabilizer added: %d\n", tailSection);
-        
-        // Add vertical stabilizer - also important for stability
-        yasim::Wing* vstab = new yasim::Wing(airplane, false); // false = no mirror (single fin)
-        
-        float fin_base[3] = {-4.0f, 0.0f, 0.0f};  // At tail
-        float fin_chord = 1.0f;
-        float fin_height = 1.2f;                   // Height of fin
-        
-        int finSection = vstab->addWingSection(fin_base, fin_chord, fin_height, 0.7f,
-                                              0.0f, 90.0f * yasim::DEG2RAD, // 90 degrees dihedral = vertical
-                                              0.0f, 0.0f, 1.0f, 0.0f);
-        airplane->addVStab(vstab);
-        printf("Vertical stabilizer added: %d\n", finSection);
-        
-        // Add a simple fuselage for drag
-        float fuse_a[3] = {2.0f, 0.0f, 0.0f};   // Nose
-        float fuse_b[3] = {-4.0f, 0.0f, 0.0f};  // Tail
-        airplane->addFuselage(fuse_a, fuse_b, 1.2f, 0.3f, 0.5f, 1.0f, 1.0f, 1.0f, 1.0f);
-        printf("Fuselage added\n");
-        
-        // Add landing gear for ground contact
-        float gear_pos[3] = {0.5f, 0.0f, -1.0f}; // Main gear
-        yasim::Gear* gear = new yasim::Gear();
-        gear->setPosition(gear_pos);
-        float gear_compression[3] = {0.0f, 0.0f, 0.2f};
-        gear->setCompression(gear_compression);
-        airplane->addGear(gear);
-        printf("Landing gear added\n");
-        
-        // Add a fuel tank
-        float tank_pos[3] = {0.0f, 0.0f, 0.0f};
-        airplane->addTank(tank_pos, 100.0f, 0.8f); // 100kg fuel capacity
-        printf("Fuel tank added\n");
-        
-        // Compile the aircraft (solve the flight model)
-        printf("Compiling aircraft model...\n");
-        airplane->compile();
-        printf("Aircraft compilation complete!\n");
-        
-        // Check if compilation was successful
-        const char* failMsg = airplane->getFailureMsg();
-        if (failMsg) {
-            printf("Aircraft compilation failed: %s\n", failMsg);
-            return 0;
-        }
-        
-        printf("Solution iterations: %d\n", airplane->getSolutionIterations());
-        printf("Drag coefficient: %.6f\n", airplane->getDragCoefficient());
-        printf("Cruise AoA: %.2f degrees\n", airplane->getCruiseAoA() * yasim::RAD2DEG);
-        
-        // Initialize the FDM
-        printf("Initializing FDM...\n");
-        g_fdm->init();
-        g_yasim_initialized = true;
-        
-        // Check the initial state
         yasim::State* state = airplane->getModel()->getState();
-        if (state) {
-            printf("Initial state: pos=[%f, %f, %f], v=[%f, %f, %f]\n",
-                   state->pos[0], state->pos[1], state->pos[2],
-                   state->v[0], state->v[1], state->v[2]);
+        
+        // Use very small time step for stability
+        float stable_dt = std::min((float)dt, 0.005f); // Max 5ms steps
+        
+        printf("Before step: v=[%.2f, %.2f, %.2f], acc=[%.2f, %.2f, %.2f]\n",
+               state->v[0], state->v[1], state->v[2],
+               state->acc[0], state->acc[1], state->acc[2]);
+
+        // Check for NaN before iteration
+        if (std::isnan(state->pos[0]) || std::isnan(state->pos[1]) || std::isnan(state->pos[2]) ||
+            std::isnan(state->v[0]) || std::isnan(state->v[1]) || std::isnan(state->v[2])) {
+            printf("ERROR: NaN detected in state BEFORE iteration!\n");
+            return -999.0;
         }
         
-        printf("YASim FDM initialized successfully!\n");
-        return 1;
+        // Set VERY conservative control inputs
+        //printf("Setting conservative control properties...\n");
+        fgSetDouble("/controls/flight/elevator", 0.0);
+        fgSetDouble("/controls/flight/elevator-trim", 0.0);
+        fgSetDouble("/controls/flight/aileron", 0.0);
+        fgSetDouble("/controls/flight/rudder", 0.0);
+        fgSetDouble("/controls/engines/engine[0]/throttle", 0.4); // Reduced to 20%
+        fgSetDouble("/controls/engines/engine[0]/mixture", 1.0);
+        fgSetDouble("/controls/engines/engine[0]/propeller-pitch", 0.5);
+        fgSetBool("/engines/engine[0]/running", true);
+        fgSetBool("/controls/gear/gear-down", false);
+        fgSetDouble("/controls/flight/flaps", 0.0);
+        
+        // Get external inputs - don't have any yet
+        g_fdm->getExternalInput(stable_dt);
+
+
+        // Run simulation step
+        g_fdm->iterate(stable_dt);
+        
+        printf("After step:  v=[%.2f, %.2f, %.2f], acc=[%.2f, %.2f, %.2f]\n",
+               state->v[0], state->v[1], state->v[2],
+               state->acc[0], state->acc[1], state->acc[2]);
+        /*
+        // Check thrust before iteration
+        float thrust[3];
+        airplane->getModel()->getThrust(thrust);
+        float thrust_mag = yasim::Math::mag3(thrust);
+        printf("Thrust magnitude: %.2f N, vector: [%.2f, %.2f, %.2f]\n", 
+               thrust_mag, thrust[0], thrust[1], thrust[2]);
+        
+        // If thrust is still zero, try to restart engines
+        if (thrust_mag < 1.0f) {
+            printf("WARNING: Low thrust detected, attempting engine restart...\n");
+            for (int i = 0; i < airplane->numThrusters(); i++) {
+                char buf[256];
+                
+                // Restart through property system
+                snprintf(buf, sizeof(buf), "/engines/engine[%d]/running", i);
+                fgSetBool(buf, true);
+                
+                snprintf(buf, sizeof(buf), "/engines/engine[%d]/cranking", i);
+                fgSetBool(buf, false);
+                
+                // Increase throttle slightly
+                snprintf(buf, sizeof(buf), "/controls/engines/engine[%d]/throttle", i);
+                fgSetDouble(buf, 0.3); // Increase to 30%
+                
+                // Also try setting RPM directly
+                yasim::Thruster* t = airplane->getThruster(i);
+                if (t->getPropEngine()) {
+                    yasim::PropEngine* pe = t->getPropEngine();
+                    if (pe->getEngine() && pe->getEngine()->isPistonEngine()) {
+                        pe->setOmega(1000.0f * yasim::RPM2RAD);
+                    }
+                }
+            }
+            airplane->stabilizeThrust();
+        }
+        
+        // Run simulation step
+        g_fdm->iterate(stable_dt);
+        
+        printf("After step:  v=[%.2f, %.2f, %.2f], acc=[%.2f, %.2f, %.2f]\n",
+               state->v[0], state->v[1], state->v[2],
+               state->acc[0], state->acc[1], state->acc[2]);
+        
+        // Check for NaN after iteration
+        if (std::isnan(state->pos[0]) || std::isnan(state->pos[1]) || std::isnan(state->pos[2]) ||
+            std::isnan(state->v[0]) || std::isnan(state->v[1]) || std::isnan(state->v[2])) {
+            printf("ERROR: NaN detected in state AFTER iteration!\n");
+            return -999.0;
+        }
+        
+        // Emergency brakes for stability
+        float speed = yasim::Math::mag3(state->v);
+        float accel_mag = yasim::Math::mag3(state->acc);
+        
+        if (speed > 200.0f) {
+            printf("EMERGENCY: Speed too high (%.2f m/s), clamping\n", speed);
+            // Clamp velocity to reasonable values
+            float scale = 200.0f / speed;
+            state->v[0] *= scale;
+            state->v[1] *= scale;
+            state->v[2] *= scale;
+        }
+        
+        if (accel_mag > 50.0f) { // Much lower threshold
+            printf("EMERGENCY: Acceleration too high (%.2f m/s²), clamping\n", accel_mag);
+            // Clamp acceleration
+            float scale = 50.0f / accel_mag;
+            state->acc[0] *= scale;
+            state->acc[1] *= scale;
+            state->acc[2] *= scale;
+        }
+        
+        // Calculate and report speed change
+        static float last_speed = yasim::Math::mag3(state->v);
+        float current_speed = yasim::Math::mag3(state->v);
+        float speed_change = current_speed - last_speed;
+        printf("Speed change: %.2f m/s (%.0f m/s²)\n", speed_change, speed_change / stable_dt);
+        last_speed = current_speed;
+        */
+        return state->pos[2];
         
     } catch (const std::exception& e) {
-        printf("Error loading YASim aircraft: %s\n", e.what());
-        return 0;
-    } catch (...) {
-        printf("Unknown error loading YASim aircraft\n");
-        return 0;
+        printf("Error in YASim step: %s\n", e.what());
+        return -1.0;
     }
 }
 
+/*
 EMSCRIPTEN_KEEPALIVE
 double yasim_step(double dt) {
     if (!g_fdm || !g_yasim_initialized) {
@@ -1129,42 +1131,123 @@ double yasim_step(double dt) {
     }
     
     try {
-        printf("yasim_step: dt=%f\n", dt);
+        // Get state before iteration for validation
+        yasim::Airplane* airplane = g_fdm->getAirplane();
+        yasim::State* state = airplane->getModel()->getState();
+        
+        // Store initial values
+        float initial_vel[3];
+        initial_vel[0] = state->v[0]; initial_vel[1] = state->v[1]; initial_vel[2] = state->v[2];
+        
+        printf("Before step: v=[%.2f, %.2f, %.2f], acc=[%.2f, %.2f, %.2f]\n",
+               state->v[0], state->v[1], state->v[2],
+               state->acc[0], state->acc[1], state->acc[2]);
+        
+        // Check for NaN before iteration
+        if (std::isnan(state->pos[0]) || std::isnan(state->pos[1]) || std::isnan(state->pos[2])) {
+            printf("ERROR: NaN detected in state BEFORE iteration!\n");
+            return -999.0;
+        }
+        
+        if (std::isnan(state->v[0]) || std::isnan(state->v[1]) || std::isnan(state->v[2])) {
+            printf("ERROR: NaN detected in velocity BEFORE iteration!\n");
+            return -999.0;
+        }
+        
+        // Use a very conservative time step
+        float stable_dt = std::min((float)dt, 0.001f);
+        
+        // SET REASONABLE CONTROL INPUTS BEFORE CALLING getExternalInput()
+        printf("Setting control properties...\n");
+        fgSetDouble("/controls/flight/elevator", 0.0);           // Neutral elevator
+        fgSetDouble("/controls/flight/elevator-trim", 0.0);      // Neutral trim  
+        fgSetDouble("/controls/flight/aileron", 0.0);            // Neutral aileron
+        fgSetDouble("/controls/flight/rudder", 0.0);             // Neutral rudder
+        fgSetDouble("/controls/engines/engine[0]/throttle", 0.75); // 75% throttle
+        fgSetDouble("/controls/engines/engine[0]/mixture", 1.0);   // FULL RICH MIXTURE!
+        fgSetDouble("/controls/engines/engine[0]/propeller-pitch", 0.5); // Prop pitch
+        fgSetBool("/controls/engines/engine[0]/magnetos", true);   // Magnetos on
+        fgSetBool("/controls/engines/engine[0]/starter", false);   // Not starting
+        fgSetBool("/controls/engines/engine[0]/master-bat", true); // Battery on
+        fgSetBool("/controls/engines/engine[0]/master-alt", true); // Alternator on
+        fgSetDouble("/controls/engines/engine[1]/throttle", 0.75); // Second engine if exists
+        fgSetDouble("/controls/engines/engine[1]/mixture", 1.0);   
+        fgSetBool("/controls/gear/gear-down", false);            // Gear up
+        fgSetDouble("/controls/flight/flaps", 0.0);              // No flaps
+        fgSetDouble("/controls/flight/speedbrake", 0.0);         // No speed brakes
+        
+        // Also set engine running state directly in properties
+        fgSetBool("/engines/engine[0]/running", true);           // Engine running
+        fgSetBool("/engines/engine[1]/running", true);           // Second engine if exists
+        
+        
+        // Get external inputs (this will now read the values we just set)
+        g_fdm->getExternalInput(stable_dt);
+        
+        // Debug: Check what control values are actually being used
+        yasim::ControlMap* cm = airplane->getControlMap();
+        if (cm) {
+            printf("Control map properties (%d total):\n", cm->numProperties());
+            for (int i = 0; i < std::min(cm->numProperties(), 5); i++) { // Show first 5
+                yasim::ControlMap::PropHandle* prop = cm->getProperty(i);
+                if (prop) {
+                    float value = fgGetFloat(prop->name.c_str(), 0.0f);
+                    printf("  %s = %.3f\n", prop->name.c_str(), value);
+                }
+            }
+        }
+        
+        // Check thrust before iteration
+        float thrust[3];
+        airplane->getModel()->getThrust(thrust);
+        float thrust_mag = yasim::Math::mag3(thrust);
+        printf("Thrust magnitude: %.2f N, vector: [%.2f, %.2f, %.2f]\n", 
+               thrust_mag, thrust[0], thrust[1], thrust[2]);
         
         // Run one simulation step
-        g_fdm->iterate((float)dt);
+        g_fdm->iterate(stable_dt);
         
-        // Return current altitude for verification
-        yasim::Airplane* airplane = g_fdm->getAirplane();
-        if (airplane && airplane->getModel()) {
-            yasim::State* state = airplane->getModel()->getState();
-            if (state) {
-                float altitude = state->pos[2];
-                printf("yasim_step: state->pos = [%f, %f, %f]\n", 
-                       state->pos[0], state->pos[1], state->pos[2]);
-                
-                // Check for NaN
-                if (std::isnan(altitude)) {
-                    printf("ERROR: Altitude is NaN! State position: [%f, %f, %f]\n",
-                           state->pos[0], state->pos[1], state->pos[2]);
-                    return -999.0; // Return a recognizable error value
-                }
-                
-                return altitude;
-            } else {
-                printf("ERROR: No state object available\n");
-                return -2.0;
-            }
-        } else {
-            printf("ERROR: No airplane or model available\n");
-            return -3.0;
+        // Check results
+        printf("After step:  v=[%.2f, %.2f, %.2f], acc=[%.2f, %.2f, %.2f]\n",
+               state->v[0], state->v[1], state->v[2],
+               state->acc[0], state->acc[1], state->acc[2]);
+        
+        // Calculate velocity change
+        float vel_change_mag = yasim::Math::mag3(state->v) - yasim::Math::mag3(initial_vel);
+        printf("Speed change: %.2f m/s (%.0f m/s²)\n", vel_change_mag, vel_change_mag / stable_dt);
+        
+        // Check for NaN after iteration
+        if (std::isnan(state->pos[0]) || std::isnan(state->pos[1]) || std::isnan(state->pos[2])) {
+            printf("ERROR: NaN detected in position AFTER iteration!\n");
+            return -999.0;
         }
+        
+        if (std::isnan(state->v[0]) || std::isnan(state->v[1]) || std::isnan(state->v[2])) {
+            printf("ERROR: NaN detected in velocity AFTER iteration!\n");
+            return -999.0;
+        }
+        
+        // Emergency brake if things get too extreme
+        float speed = yasim::Math::mag3(state->v);
+        if (speed > 300.0f) {  // Increased threshold slightly
+            printf("EMERGENCY: Speed too high (%.2f m/s), stopping simulation\n", speed);
+            return -999.0;
+        }
+        
+        if (yasim::Math::mag3(state->acc) > 500.0f) {  // Check acceleration too
+            printf("EMERGENCY: Acceleration too high (%.2f m/s²), stopping simulation\n", 
+                   yasim::Math::mag3(state->acc));
+            return -999.0;
+        }
+        
+        // Return current altitude
+        return state->pos[2];
         
     } catch (const std::exception& e) {
         printf("Error in YASim step: %s\n", e.what());
         return -1.0;
     }
-}
+}*/
 
 EMSCRIPTEN_KEEPALIVE
 double yasim_get_drag_coefficient() {
@@ -1241,62 +1324,7 @@ void yasim_print_report() {
         printf("Aircraft compiled successfully!\n");
     }
 }
-/*
-EMSCRIPTEN_KEEPALIVE
-int yasim_load_xml_aircraft(const char* xml_content) {
-    if (!g_fdm) {
-        printf("Error: YASim FDM not initialized. Call yasim_init() first.\n");
-        return 0;
-    }
-    
-    printf("=== Loading Aircraft from XML ===\n");
-    printf("XML content length: %d characters\n", (int)strlen(xml_content));
 
-    try {
-        // Parse the XML and configure the aircraft
-        printf("Parsing content...\n");
-        g_fdm->parseXMLString(std::string(xml_content));
-        printf("Finished parsing content!!\n");
-
-        //printf("root element name: %s!!\n", g_fdm->getRootElement()->Name());
-        // Debug print the XML structure
-        printf("=== Parsed XML Structure ===\n");
-        debugPrintXML(g_fdm->root,0);
-        printf("==============================\n");
-
-        // Compile the aircraft
-        printf("Compiling aircraft model...\n");
-        yasim::Airplane* airplane = g_fdm->getAirplane();
-        airplane->compile(true);
-        
-        // Check for compilation errors
-        const char* failMsg = airplane->getFailureMsg();
-        if (failMsg) {
-            printf("Aircraft compilation failed: %s\n", failMsg);
-            return 0;
-        }
-        
-        printf("Aircraft compilation successful!\n");
-        printf("Solution iterations: %d\n", airplane->getSolutionIterations());
-        printf("Drag coefficient: %.6f\n", airplane->getDragCoefficient());
-        
-        // Initialize the FDM
-        g_fdm->init();
-        g_yasim_initialized = true;
-        
-        printf("YASim FDM with XML aircraft initialized successfully!\n");
-        return 1;
-        
-    } catch (const std::exception& e) {
-        printf("Error loading XML aircraft: %s\n", e.what());
-        return 0;
-    } catch (...) {
-        printf("Unknown error loading XML aircraft\n");
-        return 0;
-    }
-}*/
-
-// Helper function to load XML from a string (for browser File API)
 EMSCRIPTEN_KEEPALIVE
 int yasim_load_xml_string(const char* xml_string) {
     if (!g_fdm) {
@@ -1306,11 +1334,264 @@ int yasim_load_xml_string(const char* xml_string) {
     
     bool success = g_fdm->loadAircraftFromXML(std::string(xml_string));
     if (success) {
+        printf("Setting up initial flight state from XML aircraft...\n");
+        yasim::Airplane* airplane = g_fdm->getAirplane();
+        yasim::Model* model = airplane->getModel();
+        
+        // CRITICAL: Initialize engines BEFORE setting up flight state
+        printf("Initializing engines through property system...\n");
+        airplane->initEngines();
+        
+        // Set engine properties to start engines (this is how YASim does it)
+        for (int i = 0; i < airplane->numThrusters(); i++) {
+            char buf[256];
+            
+            // Set engine running state through properties
+            snprintf(buf, sizeof(buf), "/engines/engine[%d]/running", i);
+            fgSetBool(buf, true);
+            
+            snprintf(buf, sizeof(buf), "/engines/engine[%d]/cranking", i);
+            fgSetBool(buf, false);
+            
+            // Set throttle and mixture for engine startup
+            snprintf(buf, sizeof(buf), "/controls/engines/engine[%d]/throttle", i);
+            fgSetDouble(buf, 0.1); // Low throttle for startup
+            
+            snprintf(buf, sizeof(buf), "/controls/engines/engine[%d]/mixture", i);
+            fgSetDouble(buf, 1.0); // Full rich mixture
+            
+            snprintf(buf, sizeof(buf), "/controls/engines/engine[%d]/propeller-pitch", i);
+            fgSetDouble(buf, 0.5); // Mid-range prop pitch
+            
+            // For piston engines, set RPM through property
+            yasim::Thruster* t = airplane->getThruster(i);
+            if (t->getPropEngine()) {
+                yasim::PropEngine* pe = t->getPropEngine();
+                if (pe->getEngine() && pe->getEngine()->isPistonEngine()) {
+                    snprintf(buf, sizeof(buf), "/engines/engine[%d]/rpm", i);
+                    fgSetDouble(buf, 800.0); // 800 RPM idle
+                    pe->setOmega(800.0f * yasim::RPM2RAD);
+                }
+                printf("Engine %d: PropEngine initialized\n", i);
+            } else if (t->getJet()) {
+                printf("Engine %d: Jet initialized\n", i);
+            }
+        }
+        
+        // Set engine properties in property system
+        for (int i = 0; i < airplane->numThrusters(); i++) {
+            char buf[256];
+            snprintf(buf, sizeof(buf), "/engines/engine[%d]/running", i);
+            fgSetBool(buf, true);
+            
+            snprintf(buf, sizeof(buf), "/engines/engine[%d]/cranking", i);
+            fgSetBool(buf, false);
+            
+            // Set initial throttle
+            snprintf(buf, sizeof(buf), "/controls/engines/engine[%d]/throttle", i);
+            fgSetDouble(buf, 0.1); // Start with low throttle
+            
+            snprintf(buf, sizeof(buf), "/controls/engines/engine[%d]/mixture", i);
+            fgSetDouble(buf, 1.0); // Full rich
+            
+            snprintf(buf, sizeof(buf), "/controls/engines/engine[%d]/propeller-pitch", i);
+            fgSetDouble(buf, 0.5); // Mid-range prop pitch
+        }
+        
+        // Initialize fuel system
+        airplane->setFuelFraction(1.0); // Full fuel
+        airplane->calcFuelWeights();
+        
+        // Create initial state with VERY conservative values
+        yasim::State initialState;
+        
+        // Start at reasonable cruise altitude
+        initialState.pos[0] = 0.0f;
+        initialState.pos[1] = 0.0f;
+        initialState.pos[2] = 1000.0f; // 1000m altitude
+        
+        initialState.v[0] = -40.0f; // 40 m/s forward (negative X is forward in YASim)
+        initialState.v[1] = 0.0f;
+        initialState.v[2] = 0.0f;
+        
+        // Level attitude
+        yasim::Math::identity33(initialState.orient);
+        
+        // Zero angular rates and accelerations
+        for (int i = 0; i < 3; i++) {
+            initialState.rot[i] = 0.0f;
+            initialState.acc[i] = 0.0f;
+            initialState.racc[i] = 0.0f;
+        }
+        
+        printf("Setting initial state: pos=[%.1f, %.1f, %.1f], v=[%.1f, %.1f, %.1f]\n",
+               initialState.pos[0], initialState.pos[1], initialState.pos[2],
+               initialState.v[0], initialState.v[1], initialState.v[2]);
+        
+
+        yasim::Ground* ground = new yasim::Ground(); 
+        model->setGroundCallback(ground);
+        
+        // Apply state to model
+        model->setState(&initialState);
+        //model->setStandardAtmosphere(1000.0f);
+        /*
+        // Stabilize thrust with engines running
+        printf("Stabilizing thrust...\n");
+        airplane->stabilizeThrust();
+        
+        // Test thrust calculation
+        float thrust[3];
+        model->getThrust(thrust);
+        float thrust_mag = yasim::Math::mag3(thrust);
+        printf("Initial thrust after stabilization: %.2f N\n", thrust_mag);
+        
+        printf("YASim FDM with XML aircraft initialized successfully!\n");
+        */
         g_yasim_initialized = true;
         return 1;
     } else {
         return 0;
     }
 }
+
+/*
+EMSCRIPTEN_KEEPALIVE
+int yasim_load_xml_string(const char* xml_string) {
+    if (!g_fdm) {
+        printf("Error: YASim FDM not initialized. Call yasim_init() first.\n");
+        return 0;
+    }
+    
+    bool success = g_fdm->loadAircraftFromXML(std::string(xml_string));
+    if (success) {
+        // CRITICAL: Initialize the aircraft state using YASim's proper state system
+        printf("Setting up initial flight state from XML aircraft...\n");
+        yasim::Airplane* airplane = g_fdm->getAirplane();
+        yasim::Model* model = airplane->getModel();
+        
+        // Create a proper initial state using YASim's State system
+        yasim::State initialState;
+        
+        // Set initial position (1000m altitude for stable flight)
+        initialState.pos[0] = 0.0f;     // X position (meters)
+        initialState.pos[1] = 0.0f;     // Y position (meters) 
+        initialState.pos[2] = 1000.0f;  // Z position (altitude in meters)
+        
+        // Set initial velocity (moderate cruise speed)
+        initialState.v[0] = 40.0f;      // Forward velocity (m/s) - conservative speed
+        initialState.v[1] = 0.0f;       // Side velocity
+        initialState.v[2] = 0.0f;       // Vertical velocity (level flight)
+        
+        // Set initial orientation (level flight)
+        yasim::Math::identity33(initialState.orient);  // Identity matrix = level attitude
+        
+        // Set angular rates to zero (no rotation)
+        initialState.rot[0] = 0.0f;     // Roll rate
+        initialState.rot[1] = 0.0f;     // Pitch rate
+        initialState.rot[2] = 0.0f;     // Yaw rate
+        
+        // Initialize accelerations to zero
+        initialState.acc[0] = 0.0f;     // Forward acceleration
+        initialState.acc[1] = 0.0f;     // Side acceleration  
+        initialState.acc[2] = 0.0f;     // Vertical acceleration
+        
+        initialState.racc[0] = 0.0f;    // Angular acceleration (roll)
+        initialState.racc[1] = 0.0f;    // Angular acceleration (pitch)
+        initialState.racc[2] = 0.0f;    // Angular acceleration (yaw)
+        
+        printf("Initial state prepared: pos=[%.1f, %.1f, %.1f], v=[%.1f, %.1f, %.1f]\n",
+               initialState.pos[0], initialState.pos[1], initialState.pos[2],
+               initialState.v[0], initialState.v[1], initialState.v[2]);
+        
+        // Set the state using YASim's model system
+        model->setState(&initialState);
+        
+        // Set standard atmosphere at cruise altitude
+        model->setStandardAtmosphere(1000.0f);
+                
+        // DEBUG: Check what was actually loaded from the XML
+        printf("=== Aircraft Debug Info ===\n");
+        printf("Number of thrusters: %d\n", airplane->numThrusters());
+        printf("Number of tanks: %d\n", airplane->numTanks());
+        printf("Number of gears: %d\n", airplane->numGear());
+        printf("Has wing: %s\n", airplane->hasWing() ? "yes" : "no");
+        
+        // Check thrusters in detail
+        for (int i = 0; i < airplane->numThrusters(); i++) {
+            yasim::Thruster* t = airplane->getThruster(i);
+            printf("Thruster %d: type = ", i);
+            if (t->getPropEngine()) {
+                printf("PropEngine");
+                yasim::PropEngine* pe = t->getPropEngine();
+                if (pe->getEngine()) {
+                    if (pe->getEngine()->isPistonEngine()) printf(" (Piston)");
+                    else if (pe->getEngine()->isTurbineEngine()) printf(" (Turbine)");
+                    //else if (pe->getEngine()->isElectricEngine()) printf(" (Electric)");
+                }
+            } else if (t->getJet()) {
+                printf("Jet");
+            } else {
+                printf("Unknown");
+            }
+            printf("\n");
+        }
+        
+        
+        // Reset all control inputs to neutral/safe positions
+        yasim::ControlMap* cm = airplane->getControlMap();
+        if (cm) {
+            cm->reset();
+            
+            // Set up basic control properties for stable flight
+            //fgSetDouble("/controls/flight/elevator", 0.0);      // Neutral elevator
+            //fgSetDouble("/controls/flight/elevator-trim", 0.0); // Neutral trim
+            //fgSetDouble("/controls/flight/aileron", 0.0);       // Neutral aileron
+            //fgSetDouble("/controls/flight/rudder", 0.0);        // Neutral rudder
+            //fgSetDouble("/controls/engines/engine[0]/throttle", 0.5); // 50% throttle for stable flight
+            //fgSetBool("/controls/gear/gear-down", false);       // Gear up for cruise
+            
+            printf("Control properties set to stable values\n");
+        }
+        
+        // Initialize engines to idle/stable state
+        airplane->initEngines();
+        airplane->stabilizeThrust();
+        printf("Engines initialized and stabilized\n");
+        
+        // Run several small stabilization steps instead of one large one
+        printf("Running stabilization iterations...\n");
+        for (int i = 0; i < 5; i++) {
+            try {
+                model->initIteration();  // Prepare for iteration
+                g_fdm->getExternalInput(0.005f);  // Get control inputs
+                g_fdm->iterate(0.005f);  // Very small time step (5ms)
+                
+                yasim::State* currentState = model->getState();
+                if (currentState) {
+                    printf("Stabilization step %d: pos=[%.1f, %.1f, %.1f], speed=%.1f m/s\n", 
+                           i+1, currentState->pos[0], currentState->pos[1], currentState->pos[2],
+                           yasim::Math::mag3(currentState->v));
+                    
+                    // Check for early NaN detection
+                    if (std::isnan(currentState->pos[0]) || std::isnan(currentState->pos[1]) || std::isnan(currentState->pos[2])) {
+                        printf("ERROR: NaN detected during stabilization step %d\n", i+1);
+                        return 0;
+                    }
+                }
+            } catch (...) {
+                printf("ERROR: Exception during stabilization step %d\n", i+1);
+                return 0;
+            }
+        }
+        
+        g_yasim_initialized = true;
+        printf("YASim FDM with XML aircraft initialized successfully!\n");
+        return 1;
+        
+    } else {
+        return 0;
+    }
+}*/
 
 }

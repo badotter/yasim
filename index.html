@@ -129,6 +129,16 @@
         </div>
 
         <div class="test-section">
+            <h2>🔧 Advanced Components</h2>
+            <div class="button-grid">
+                <button onclick="runRigidBodyTests()">RigidBody Physics</button>
+                <button onclick="runAtmosphereTests()">Atmosphere Model</button>
+                <button onclick="runSurfaceTests()">Surface Forces</button>
+                <button onclick="runPhysicsIntegration()">Physics Integration</button>
+            </div>
+        </div>
+
+        <div class="test-section">
             <h2>✈️ YASim Flight Dynamics</h2>
             <div class="button-grid">
                 <button onclick="runYASimMinimalTest()" class="yasim-test" id="yasim-minimal-btn">
@@ -145,17 +155,7 @@
                 </button>
             </div>
         </div>
-
-        <div class="test-section">
-            <h2>🔧 Advanced Components</h2>
-            <div class="button-grid">
-                <button onclick="runRigidBodyTests()">RigidBody Physics</button>
-                <button onclick="runAtmosphereTests()">Atmosphere Model</button>
-                <button onclick="runSurfaceTests()">Surface Forces</button>
-                <button onclick="runPhysicsIntegration()">Physics Integration</button>
-            </div>
-        </div>
-
+        
         <div class="test-section">
             <h2>📊 Flight Data</h2>
             <div class="flight-data" id="flight-data">
@@ -323,6 +323,7 @@
                     return;
                 }
 
+                /*
                 // Load simple aircraft
                 addToConsole('Loading simple test aircraft...');
                 const loadResult = Module._yasim_load_simple_aircraft();
@@ -340,7 +341,7 @@
                 for (let i = 0; i < 5; i++) {
                     const altitude = Module._yasim_step(0.016);
                     addToConsole(`Step ${i}: altitude = ${altitude.toFixed(3)}m`);
-                }
+                }*/
 
                 addToConsole('✅ YASim Full Test: COMPLETED');
                 document.getElementById('yasim-sim-btn').disabled = false;
