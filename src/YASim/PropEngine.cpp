@@ -2,6 +2,8 @@
 #include "Propeller.hpp"
 #include "Engine.hpp"
 #include "PropEngine.hpp"
+#include <stdio.h>
+
 namespace yasim {
 
 PropEngine::PropEngine(Propeller* prop, Engine* eng, float moment)
@@ -9,6 +11,10 @@ PropEngine::PropEngine(Propeller* prop, Engine* eng, float moment)
     // Start off at 500rpm, because the start code doesn't exist yet
     _omega = 52.3f;
     _dir[0] = 1; _dir[1] = 0; _dir[2] = 0;
+
+    _thrust[0] = 0; _thrust[1] = 0; _thrust[2] = 0;
+    _torque[0] = 0; _torque[1] = 0; _torque[2] = 0;
+    _gyro[0] = 0; _gyro[1] = 0; _gyro[2] = 0;
 
     _variable = false;
     _gearRatio = 1;
@@ -122,9 +128,9 @@ void PropEngine::stabilize()
 
     // If we cannot manage this in 100 iterations, give up.
     for (int n = 0; n < 100; n++) {
-	float ptau, thrust;
-	_prop->calc(_atmo.getDensity(), speed, _omega * _gearRatio, &thrust, &ptau);
-	_eng->calc(_atmo.getPressure(), _atmo.getTemperature(), _omega);
+        float ptau, thrust;
+        _prop->calc(_atmo.getDensity(), speed, _omega * _gearRatio, &thrust, &ptau);
+        _eng->calc(_atmo.getPressure(), _atmo.getTemperature(), _omega);
         _eng->stabilize();
 
         // Do it again -- the turbo sets the target MP in the first
@@ -133,7 +139,7 @@ void PropEngine::stabilize()
         // it works without side effects (other than solver
         // performance).  In the future, the Engine objects should
         // store state to allow them to do the work themselves.
-	_eng->calc(_atmo.getPressure(), _atmo.getTemperature(), _omega);
+        _eng->calc(_atmo.getPressure(), _atmo.getTemperature(), _omega);
 
         // Compute torque as seen by the engine's end of the gearbox.
         // The propeller will be moving more slowly (for gear ratios
@@ -142,24 +148,24 @@ void PropEngine::stabilize()
         // value.
         ptau *= _gearRatio;
         float etau = _eng->getTorque();
-	float tdiff = etau - ptau;
-        
+        float tdiff = etau - ptau;
+
         Math::mul3(thrust, _dir, _thrust);
 
-	if(Math::abs(tdiff/(_moment * _gearRatio)) < 0.1)
-	    break;
+        if(Math::abs(tdiff/(_moment * _gearRatio)) < 0.1)
+            break;
 
-	if(tdiff > 0) {
-	    if(!goingUp) step *= 0.5f;
-	    goingUp = true;
- 	    if(!_variable)  _omega += step;
-	    else            _prop->modPitch(1+(step*0.005f));
-	} else {
-	    if(goingUp) step *= 0.5f;
-	    goingUp = false;
- 	    if(!_variable)  _omega -= step;
-	    else            _prop->modPitch(1-(step*0.005f));
-	}
+        if(tdiff > 0) {
+            if(!goingUp) step *= 0.5f;
+            goingUp = true;
+            if(!_variable)  _omega += step;
+            else            _prop->modPitch(1+(step*0.005f));
+        } else {
+            if(goingUp) step *= 0.5f;
+            goingUp = false;
+            if(!_variable)  _omega -= step;
+            else            _prop->modPitch(1-(step*0.005f));
+        }
     }
 
     // ...and back off

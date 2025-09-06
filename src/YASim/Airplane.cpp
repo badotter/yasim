@@ -606,6 +606,15 @@ void Airplane::compile(bool verbose)
         nonAeroWgt += ((ThrustRec*)_thrusters.get(i))->mass;
         printf("Thruster %d mass added, nonAeroWgt now: %f\n", i, nonAeroWgt);
     }
+    
+    printf("Registering thrusters with model...\n");
+    for(int i=0; i<_thrusters.size(); i++) {
+        ThrustRec* tr = (ThrustRec*)_thrusters.get(i);
+        printf("Registering thruster %d with model...\n", i);
+        int handle = _model.addThruster(tr->thruster);
+        printf("Thruster %d registered with handle %d\n", i, handle);
+    }
+    printf("Thruster registration complete\n");
 
     printf("Empty weight: %f, nonAeroWgt: %f, aeroWgt: %f\n", _emptyWeight, nonAeroWgt, aeroWgt);
 
@@ -713,7 +722,7 @@ void Airplane::initEngines()
 void Airplane::stabilizeThrust()
 {
     for(int i=0; i<_thrusters.size(); i++)
-	_model.getThruster(i)->stabilize();
+	    _model.getThruster(i)->stabilize();
 }
 
 /// Setup weights for cruise or approach during solve.

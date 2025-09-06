@@ -276,6 +276,7 @@ void FGFDM::init()
         char buf[256];
         snprintf(buf, 256, "/consumables/fuel/tank[%d]/level-lbs", i);
         fgSetDouble(buf, _airplane.getFuel(i) * KG2LBS);
+        printf("Set tank %d level to %f lbs\n", i, _airplane.getFuel(i) * KG2LBS);
 
         WASMPropertyNode* temp_tank = fgGetNode(buf, true);
         _tank_level_lbs.push_back(SGPropertyNode_ptr(temp_tank, [](WASMPropertyNode*){}));
@@ -764,7 +765,9 @@ void FGFDM::getExternalInput(float dt)
     for(int i=0; i < cm->numProperties(); i++) {
         ControlMap::PropHandle *p = cm->getProperty(i);
         float val = fgGetFloat(p->name.c_str(), 0);
-        //printf("Got a control input: %s = %f\n", p->name.c_str(), val);
+        //if (abs(val)>0) {
+        //    printf("Got a control input: %s = %f\n", p->name.c_str(), val);
+        //}
         cm->setInput(p->handle, val);
     }
     cm->applyControls(dt);

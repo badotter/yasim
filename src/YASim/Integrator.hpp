@@ -1,6 +1,7 @@
 #ifndef _INTEGRATOR_HPP
 #define _INTEGRATOR_HPP
 
+#include "../vector_math.h"
 #include "BodyEnvironment.hpp"
 #include "RigidBody.hpp"
 

@@ -109,14 +109,12 @@ void Model::initIteration()
     float lground[4];
     _s->planeGlobalToLocal(_global_ground, lground);
     float alt = Math::abs(lground[3]);
-    printf("initIteration, alt = %f  thrusters %d  gears %d\n", alt, _thrusters.size(), _gears.size());
 
     for(int i=0; i<_thrusters.size(); i++) {
         Thruster* t = (Thruster*)_thrusters.get(i);
         // Get the wind velocity at the thruster location
         float pos[3], v[3];
         t->getPosition(pos);
-        printf("initIteration, alt = %f  thruster pos = [%f, %f, %f]\n", alt, pos[0], pos[1], pos[2]);
         localWind(pos, _s, v, alt);
 
         t->setWind(v);
@@ -298,6 +296,7 @@ void Model::calcForces(State* s)
     Math::mul3(-9.8f * _body.getTotalMass(), grav, grav);
     Math::vmul33(s->orient, grav, grav);
     _body.addForce(grav);
+    //printf("adding gravity: %f %f %f\n", grav[0], grav[1], grav[2]);
 
     // Do each surface, remembering that the local velocity at each
     // point is different due to rotation.
@@ -316,6 +315,8 @@ void Model::calcForces(State* s)
             float force[3], torque[3];
             sf->calcForce(vs, _atmo.getDensity(), mach, force, torque);
             Math::add3(faero, force, faero);
+
+            //printf("adding wing surface force: %f %f %f\n", force[0], force[1], force[2]);
 
             _body.addForce(pos, force);
             _body.addTorque(torque);

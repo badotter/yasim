@@ -1,5 +1,7 @@
+#include "Math.hpp"
 #include "Integrator.hpp"
 #include "stdio.h"
+
 
 namespace yasim {
 
@@ -26,7 +28,7 @@ void Integrator::extrapolatePosition(double* pos, float* v, float dt,
 
     pos[0] += tmp[0];         // p1 = p0 + (cg0+deltaCG-cg1) 
     pos[1] += tmp[1];         //  (positions are doubles, so we
-    pos[2] += tmp[2];         //   can't use Math::add3)    
+    pos[2] += tmp[2];         //   can't use Math::add3)
 }
 
 #if 0
@@ -85,17 +87,17 @@ void Integrator::calcNewInterval()
     float *currAcc = _s.acc;
     float *currRot = _s.rot;
     float *currRac = _s.racc;
+    
 
     // First off, sanify the initial orientation
     orthonormalize(_s.orient);
-    
+
     int i;
     for(i=0; i<NITER; i++) {
-	//
-	// extrapolate forward based on current values of the
-	// derivatives and the ORIGINAL values of the
-	// position/orientation.
-	//
+        // extrapolate forward based on current values of the
+        // derivatives and the ORIGINAL values of the
+        // position/orientation.
+
         float dt = _dt * TIMESTEP[i];
         float tmp[3];
 
@@ -110,7 +112,7 @@ void Integrator::calcNewInterval()
         extrapolatePosition(pos[i], currVel, dt, _s.orient, ori[i]);
 
         // add acceleration to (original!) velocity
-        Math::set3(currAcc, tmp); 
+        Math::set3(currAcc, tmp);
         Math::mul3(dt, tmp, tmp);
         Math::add3(_s.v, tmp, vel[i]);
 
@@ -157,6 +159,18 @@ void Integrator::calcNewInterval()
     // stricly correct -- rotations live in a non-cartesian space.
     // But the space is "locally" cartesian.
     State derivs;
+        for(int k=0; k<3; k++) {
+        derivs.pos[k] = 0.0;
+        derivs.v[k] = 0.0f;
+        derivs.acc[k] = 0.0f;
+        derivs.rot[k] = 0.0f;
+        derivs.racc[k] = 0.0f;
+    }
+    for(int k=0; k<9; k++) {
+        derivs.orient[k] = 0.0f;
+    }
+    derivs.dt = 0.0f;
+
     float tot = 0;
     for(i=0; i<NITER; i++) {
         float wgt = WEIGHTS[i];

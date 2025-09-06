@@ -10,14 +10,16 @@ namespace yasim {
 // Everything is in local coordinates: velocities relative to body,
 // positions and vectors relative to local origin (c.g.), etc.
 struct State {
-    double pos[3];     // position
-    float orient[9];   // 3x3 orientation matrix, for global->local conversion
-    float v[3];        // velocity vector
-    float rot[3];      // rotation vector
-    float acc[3];      // acceleration vector
-    float racc[3];     // rotational acceleration vector
+    double pos[3] {0, 0, 0};    // position
+    float  orient[9]  {1,0,0,  0,1,0,  0,0,1}; // global->local xform matrix
+    float  v[3] {0, 0, 0};      // velocity
+    float  rot[3] {0, 0, 0};    // rotational velocity
+    float  acc[3] {0, 0, 0};    // acceleration
+    float  racc[3] {0, 0, 0};   // rotational acceleration
+    double dt {0};              // time offset
+
     
-    float dt;          // length of time being integrated
+    //float dt;          // length of time being integrated
 
     // Utility methods.  Note that because they rely on "orient", they
     // assume that this field has been initialized.  Currently, the only

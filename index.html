@@ -139,24 +139,6 @@
         </div>
 
         <div class="test-section">
-            <h2>✈️ YASim Flight Dynamics</h2>
-            <div class="button-grid">
-                <button onclick="runYASimMinimalTest()" class="yasim-test" id="yasim-minimal-btn">
-                    YASim Minimal Test
-                </button>
-                <button onclick="runYASimFullTest()" class="yasim-test" id="yasim-full-btn" disabled>
-                    YASim Full Test
-                </button>
-                <button onclick="loadXMLAircraft()" class="yasim-test" id="yasim-xml-btn">
-                    Load XML Aircraft
-                </button>
-                <button onclick="runFlightSimulation()" class="yasim-test" id="yasim-sim-btn" disabled>
-                    Run Flight Simulation
-                </button>
-            </div>
-        </div>
-        
-        <div class="test-section">
             <h2>📊 Flight Data</h2>
             <div class="flight-data" id="flight-data">
                 <div class="data-item">
@@ -175,9 +157,39 @@
                     <div class="data-value" id="drag-coeff">--</div>
                     <div class="data-label">Drag Coeff</div>
                 </div>
+                <div class="data-item">
+                    <div class="data-value" id="yaw">0.0</div>
+                    <div class="data-label">Yaw</div>
+                </div>
+                <div class="data-item">
+                    <div class="data-value" id="pitch">0.0</div>
+                    <div class="data-label">Pitch</div>
+                </div>
+                <div class="data-item">
+                    <div class="data-value" id="roll">0.0</div>
+                    <div class="data-label">Roll</div>
+                </div>
             </div>
         </div>
 
+        <div class="test-section">
+            <h2>✈️ YASim Flight Dynamics</h2>
+            <div class="button-grid">
+                <button onclick="runYASimMinimalTest()" class="yasim-test" id="yasim-minimal-btn">
+                    YASim Minimal Test
+                </button>
+                <button onclick="runYASimFullTest()" class="yasim-test" id="yasim-full-btn" disabled>
+                    YASim Full Test
+                </button>
+                <button onclick="loadXMLAircraft()" class="yasim-test" id="yasim-xml-btn">
+                    Load XML Aircraft
+                </button>
+                <button onclick="runFlightSimulation()" class="yasim-test" id="yasim-sim-btn" disabled>
+                    Run Flight Simulation
+                </button>
+            </div>
+        </div>
+        
         <div class="test-section">
             <h2>💻 Console Output</h2>
             <button onclick="clearConsole()" style="margin-bottom: 10px;">Clear Console</button>
@@ -196,7 +208,7 @@
                 return scriptDirectory + path;
             },
             print: function(text) {
-                addToConsole('WASM stdout: ' + text);
+                addToConsole('WASM: ' + text);
             },
             printErr: function(text) {
                 addToConsole('WASM stderr: ' + text);
@@ -206,18 +218,18 @@
                 addToConsole('YASim WASM Module initialized');
                 
                 // Debug: Check what functions are actually available
-                addToConsole('=== Available Functions Debug ===');
-                addToConsole('Module._yasim_test_minimal: ' + (typeof Module._yasim_test_minimal));
-                addToConsole('Module._add: ' + (typeof Module._add));
-                addToConsole('Module._get_magic_number: ' + (typeof Module._get_magic_number));
+                //addToConsole('=== Available Functions Debug ===');
+                //addToConsole('Module._yasim_test_minimal: ' + (typeof Module._yasim_test_minimal));
+                //addToConsole('Module._add: ' + (typeof Module._add));
+                //addToConsole('Module._get_magic_number: ' + (typeof Module._get_magic_number));
                 
                 // List all available functions starting with underscore
-                const wasmFunctions = Object.keys(Module).filter(k => k.startsWith('_'));
-                addToConsole('Available WASM functions (' + wasmFunctions.length + '): ');
-                wasmFunctions.slice(0, 10).forEach(fn => addToConsole('  ' + fn)); // Show first 10
-                if (wasmFunctions.length > 10) {
-                    addToConsole('  ... and ' + (wasmFunctions.length - 10) + ' more');
-                }
+                //const wasmFunctions = Object.keys(Module).filter(k => k.startsWith('_'));
+                //addToConsole('Available WASM functions (' + wasmFunctions.length + '): ');
+                //wasmFunctions.slice(0, 10).forEach(fn => addToConsole('  ' + fn)); // Show first 10
+                //if (wasmFunctions.length > 10) {
+                //    addToConsole('  ... and ' + (wasmFunctions.length - 10) + ' more');
+                //}
                 
                 addToConsole('Click "YASim Minimal Test" to begin testing flight dynamics');
                 
@@ -253,6 +265,39 @@
 
         // Flight data updates
         function updateFlightData() {
+            if (Module._yasim_get_altitude) {
+                document.getElementById('altitude').textContent = 
+                    Module._yasim_get_altitude().toFixed(1);
+            }
+            if (Module._yasim_get_airspeed) {
+                document.getElementById('airspeed').textContent = 
+                    Module._yasim_get_airspeed().toFixed(1);
+            }
+            if (Module._yasim_get_yaw) {
+                document.getElementById('heading').textContent = 
+                    Module._yasim_get_yaw().toFixed(1);
+            }
+            if (Module._yasim_get_drag_coefficient && yaSimInitialized) {
+                const dragCoeff = Module._yasim_get_drag_coefficient();
+                document.getElementById('drag-coeff').textContent = 
+                    dragCoeff >= 0 ? dragCoeff.toFixed(4) : '--';
+            }
+            
+            if (Module._yasim_get_yaw) {
+                document.getElementById('yaw').textContent = 
+                    Module._yasim_get_yaw().toFixed(1);
+            }
+            if (Module._yasim_get_pitch) {
+                document.getElementById('pitch').textContent = 
+                    Module._yasim_get_pitch().toFixed(1);
+            }
+            if (Module._yasim_get_roll) {
+                document.getElementById('roll').textContent = 
+                    Module._yasim_get_roll().toFixed(1);
+            }
+        }
+        /*
+        function updateFlightData() {
             if (Module._get_current_altitude) {
                 document.getElementById('altitude').textContent = 
                     Module._get_current_altitude().toFixed(1);
@@ -270,7 +315,7 @@
                 document.getElementById('drag-coeff').textContent = 
                     dragCoeff >= 0 ? dragCoeff.toFixed(4) : '--';
             }
-        }
+        }*/
 
         // YASim test functions
         function runYASimMinimalTest() {
@@ -455,6 +500,34 @@
             }
         }
 
+        // Quaternion to Euler conversion (more stable)
+        function quatToEuler(w, x, y, z) {
+            // Roll (x-axis rotation)
+            const sinr_cosp = 2 * (w * x + y * z);
+            const cosr_cosp = 1 - 2 * (x * x + y * y);
+            const roll = Math.atan2(sinr_cosp, cosr_cosp);
+            
+            // Pitch (y-axis rotation)
+            const sinp = 2 * (w * y - z * x);
+            let pitch;
+            if (Math.abs(sinp) >= 1) {
+                pitch = Math.sign(sinp) * Math.PI / 2; // Use 90 degrees if out of range
+            } else {
+                pitch = Math.asin(sinp);
+            }
+            
+            // Yaw (z-axis rotation)
+            const siny_cosp = 2 * (w * z + x * y);
+            const cosy_cosp = 1 - 2 * (y * y + z * z);
+            const yaw = Math.atan2(siny_cosp, cosy_cosp);
+            
+            return {
+                roll: roll * 180 / Math.PI,
+                pitch: pitch * 180 / Math.PI,
+                yaw: yaw * 180 / Math.PI
+            };
+        }
+
         function runFlightSimulation() {
             if (flightSimRunning) {
                 // Stop simulation
@@ -471,9 +544,15 @@
             document.getElementById('yasim-sim-btn').textContent = 'Stop Flight Simulation';
 
             let stepCount = 0;
+            let lastTime = performance.now();
             flightSimInterval = setInterval(() => {
                 try {
-                    const altitude = Module._yasim_step(0.016); // 60 FPS
+                    const currentTime = performance.now();
+                    const deltaTime = (currentTime - lastTime) / 1000.0; // Convert to seconds
+                    lastTime = currentTime;
+                    addToConsole(`Ticking yasim with deltaTime=${deltaTime}\n`);
+                    const altitude = Module._yasim_step(deltaTime);
+                    //const altitude = Module._yasim_step(0.016); // 60 FPS
                     stepCount++;
                     
                     // Check for error conditions
@@ -500,12 +579,37 @@
                         document.getElementById('yasim-sim-btn').textContent = 'Run Flight Simulation';
                         return;
                     }
-                    
+
                     updateFlightData();
-                    
-                    // Log every 60 frames (1 second) or if there are issues
-                    if (stepCount % 60 === 0 || altitude < -10) {
-                        addToConsole(`Flight sim step ${stepCount}: altitude = ${altitude.toFixed(2)}m`);
+
+                    if (1) { //(stepCount % 20 === 0 || altitude < -10) {
+                        Module._yasim_debug_state();
+                        //Module._yasim_debug_coordinate_frames();
+
+                        // Get quaternion
+                        //const quatPtr = Module._malloc(4 * 8); // 4 doubles
+                        //Module._yasim_get_orientation_quat(quatPtr);
+                        //const quat = [
+                        //    Module.HEAPF64[quatPtr/8],     // w
+                        //    Module.HEAPF64[quatPtr/8 + 1], // x
+                        //    Module.HEAPF64[quatPtr/8 + 2], // y
+                        //    Module.HEAPF64[quatPtr/8 + 3]  // z
+                        //];
+                        //Module._free(quatPtr);
+                        
+                        // Convert quat to Euler on JS side (more stable than C++ version)
+                        //const euler = quatToEuler(quat[0], quat[1], quat[2], quat[3]);
+                        //addToConsole(`Quat Roll ${euler.roll.toFixed(3)} Pitch ${euler.pitch.toFixed(3)} Yaw ${euler.yaw.toFixed(3)}`);
+
+                        const vel = Module._malloc(3 * 8);
+                        Module._yasim_get_velocity_vector(vel);
+                        addToConsole(`Yasim Velocity X ${Module.HEAPF64[vel/8].toFixed(3)} Y ${Module.HEAPF64[vel/8 + 1].toFixed(3)} Z ${Module.HEAPF64[vel/8 + 2].toFixed(3)}`);
+                        // Get attitude
+                        const roll = Module._yasim_get_roll();
+                        const pitch = Module._yasim_get_pitch();
+                        const yaw = Module._yasim_get_yaw();
+                        addToConsole(`Yasim Roll ${roll.toFixed(3)} Pitch ${pitch.toFixed(3)} Yaw ${yaw.toFixed(3)}`);
+
                     }
                 } catch (error) {
                     addToConsole(`Simulation error: ${error.message}`);
@@ -591,15 +695,15 @@
             addToConsole('YASim WASM Module initialized');
             
             // Debug: Check what functions are actually available
-            addToConsole('=== Available Functions Debug ===');
-            addToConsole('Module._yasim_test_minimal: ' + (typeof Module._yasim_test_minimal));
-            addToConsole('Module._add: ' + (typeof Module._add));
-            addToConsole('Module._get_magic_number: ' + (typeof Module._get_magic_number));
+            //addToConsole('=== Available Functions Debug ===');
+            //addToConsole('Module._yasim_test_minimal: ' + (typeof Module._yasim_test_minimal));
+            //addToConsole('Module._add: ' + (typeof Module._add));
+            //addToConsole('Module._get_magic_number: ' + (typeof Module._get_magic_number));
             
             // List all available functions starting with underscore
             const wasmFunctions = Object.keys(Module).filter(k => k.startsWith('_'));
-            addToConsole('Available WASM functions (' + wasmFunctions.length + '): ');
-            wasmFunctions.forEach(fn => addToConsole('  ' + fn));
+            //addToConsole('Available WASM functions (' + wasmFunctions.length + '): ');
+            //wasmFunctions.forEach(fn => addToConsole('  ' + fn));
             
             addToConsole('Click "YASim Minimal Test" to begin testing flight dynamics');
             

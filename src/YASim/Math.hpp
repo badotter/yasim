@@ -1,5 +1,5 @@
-#ifndef _YASIM_MATH_HPP
-#define _YASIM_MATH_HPP
+#ifndef _MATH_HPP
+#define _MATH_HPP
 
 #include <cmath>
 #include <vector>
@@ -9,22 +9,21 @@ namespace yasim {
 class Math
 {
 public:
-    // Utility functions
+    // Dumb utilities
     static inline float clamp(float val, float min, float max) {
         if(val < min) return min;
         if(val > max) return max;
         return val;
     }
-    
     static float weightedMean(float x1, float w1, float x2, float w2) {
         return (x1*w1 + x2*w2)/(w1+w2);
     }
 
-    // Polynomial calculation
+    // calc polynomial
     static float polynomial(const std::vector<float>& coefficients, float x) {
-        float powX = 1.0f; // x^0 = 1
-        float result = 0.0f;
-        for (const auto& coeff : coefficients) {
+        float powX {1}; // init = x^0 = 1
+        float result {0};
+        for (auto &coeff : coefficients) {
             result += coeff * powX;
             powX *= x;
         }
@@ -44,9 +43,11 @@ public:
     static inline float acos(float f) { return (float)::acos(f); }
     static inline float exp(float f)  { return (float)::exp(f);  }
     static inline float sqr(float f)  { return f*f; }
-    static inline float pow(float base, float exp) { return (float)::pow(base, exp); }
 
-    // Double variants
+    // Takes two args and runs afoul of the Koenig rules.
+    static inline float pow(double base, double exp) { return (float)::pow(base, exp); }
+
+    // double variants of the above
     static inline double abs(double f)  { return ::fabs(f); }
     static inline double sqrt(double f) { return ::sqrt(f); }
     static inline double ceil(double f) { return ::ceil(f); }
@@ -56,32 +57,192 @@ public:
     static inline double atan2(double y, double x) { return ::atan2(y,x); }
     static inline double floor(double x) { return ::floor(x); }
 
-    // 3D vector operations (using float arrays)
-    static void set3(const float* v, float* dst);
-    static void add3(const float* a, const float* b, float* dst);
-    static void sub3(const float* a, const float* b, float* dst);
-    static void mul3(float scalar, const float* v, float* dst);
-    static float mag3(const float* v);
-    static float dot3(const float* a, const float* b);
-    static void cross3(const float* a, const float* b, float* dst);
-    static void unit3(const float* v, float* dst);
-    
-    // Matrix operations (3x3, stored as float[9])
-    static void identity33(float* mat);
-    static void unit33(float* out) { identity33(out); }
-    static void transpose33(const float* src, float* dst);
-    static void vmul33(const float* mat, const float* vec, float* dst);
-    static void mmul33(const float* a, const float* b, float* dst);
-    
-    // Rotation matrices
-    static void euler2matrix(float roll, float pitch, float yaw, float* mat);
-    static void matrix2euler(const float* mat, float* roll, float* pitch, float* yaw);
-    
-    /// Invert symmetric matrix; ~1/3 less calculations due to symmetry
-    static void invert33_sym(const float* m, float* out);
+    // Some 3D vector stuff.  In all cases, it is permissible for the
+    // "out" vector to be the same as one of the inputs.
+    static inline void  set3(const float* v, float* out) {
+        out[0] = v[0];
+        out[1] = v[1];
+        out[2] = v[2];
+    }
+    static inline void  set3(const double* v, double* out) {
+        out[0] = v[0];
+        out[1] = v[1];
+        out[2] = v[2];
+    }
 
-    // Add zero3 if it's missing (but I see it should already be there)
-    static void zero3(float* out) { out[0] = out[1] = out[2] = 0; }
+    static void  zero3(float* out) { out[0] = out[1] = out[2] = 0; }
+    static void  zero3(double* out) { out[0] = out[1] = out[2] = 0; }
+
+    static inline float dot3(const float* a, const float* b) {
+        return a[0]*b[0] + a[1]*b[1] + a[2]*b[2];
+    }
+
+    static inline void  cross3(const float* a, const float* b, float* out) {
+        float ax=a[0], ay=a[1], az=a[2];
+        float bx=b[0], by=b[1], bz=b[2];
+        out[0] = ay*bz - by*az;
+        out[1] = az*bx - bz*ax;
+        out[2] = ax*by - bx*ay;
+    }
+
+    static inline void  mul3(const float scalar, const float* v, float* out)
+    {
+        out[0] = scalar * v[0];
+        out[1] = scalar * v[1];
+        out[2] = scalar * v[2];
+    }
+
+    static inline void  add3(const float* a, const float* b, float* out){
+        out[0] = a[0] + b[0];
+        out[1] = a[1] + b[1];
+        out[2] = a[2] + b[2];
+    }
+
+    static inline void  sub3(const float* a, const float* b, float* out) {
+        out[0] = a[0] - b[0];
+        out[1] = a[1] - b[1];
+        out[2] = a[2] - b[2];
+    }
+
+    static inline float mag3(const float* v) {
+        return sqrt(dot3(v, v));
+    }
+
+    static inline void  unit3(const float* v, float* out) {
+        float imag = 1/mag3(v);
+        mul3(imag, v, out);
+    }
+
+    // Matrix array convention: 0 1 2
+    //                          3 4 5
+    //                          6 7 8
+
+    static inline void set33(float* a, float* b)
+    {
+        for (int i=0; i < 9; i++)
+            a[i] = b[i];
+    }
+
+    // FIXED: Add float version of identity33 and make double version consistent
+    static inline void identity33(float* a)
+    {
+        for(int y = 0; y < 3; y++) {
+            for(int x = 0; x < 3; x++) {
+                a[y*3 + x] = ((x == y) ? 1.0f : 0.0f);
+            }
+        }
+    }
+
+    static inline void identity33(double* a)
+    {
+        for(int y = 0; y < 3; y++) {
+            for(int x = 0; x < 3; x++) {
+                a[y*3 + x] = ((x == y) ? 1.0 : 0.0);
+            }
+        }
+    }
+
+    // ADD: Missing euler2matrix function
+    static void euler2matrix(float roll, float pitch, float yaw, float* out) {
+        float sr = sin(roll), cr = cos(roll);
+        float sp = sin(pitch), cp = cos(pitch);
+        float sy = sin(yaw), cy = cos(yaw);
+        
+        out[0] = cy*cp;
+        out[1] = cy*sp*sr - sy*cr;
+        out[2] = cy*sp*cr + sy*sr;
+        
+        out[3] = sy*cp;
+        out[4] = sy*sp*sr + cy*cr;
+        out[5] = sy*sp*cr - cy*sr;
+        
+        out[6] = -sp;
+        out[7] = cp*sr;
+        out[8] = cp*cr;
+    }
+
+    static inline float clampf(float v, float a, float b) {
+        return (v < a) ? a : (v > b) ? b : v;
+    }
+
+    static void matrix2euler(const float* m, float* roll, float* pitch, float* yaw) {
+        // m is row-major: [ m0 m1 m2; m3 m4 m5; m6 m7 m8 ]
+        const float eps = 1e-6f;
+
+        // roll (X) is the middle rotation for ZXY
+        float v = clampf(m[7], -1.0f, 1.0f); // R[2][1]
+        *roll = asinf(v);
+
+        float c = cosf(*roll);
+        if (fabsf(c) > eps) {
+            *yaw   = atan2f(-m[1], m[4]);   // atan2(-R[0][1], R[1][1])
+            *pitch = atan2f(-m[6], m[8]);   // atan2(-R[2][0], R[2][2])
+        } else {
+            // Gimbal lock (roll ~= ±pi/2). Use convention: pitch = 0, compute yaw from first column
+            *pitch = 0.0f;
+            *yaw   = atan2f(m[3], m[0]);    // atan2(R[1][0], R[0][0])
+        }
+    }
+    
+    /*
+    static void matrix2euler(const float* m, float* roll, float* pitch, float* yaw) {
+        *pitch = asin(-m[6]);
+        
+        if (cos(*pitch) > 1e-6) {
+            *roll = atan2(m[7], m[8]);
+            *yaw = atan2(m[3], m[0]);
+        } else {
+            // Gimbal lock case
+            *roll = 0.0f;
+            *yaw = atan2(-m[1], m[4]);
+        }
+    }*/
+
+    // FIXED: Add unit33 function that was missing
+    static inline void unit33(float* out) {
+        identity33(out);
+    }
+
+    // Multiply two matrices
+    static void mmul33(const float* a, const float* b, float* out) {
+        float tmp[9];
+        tmp[0] = a[0]*b[0] + a[1]*b[3] + a[2]*b[6];
+        tmp[3] = a[3]*b[0] + a[4]*b[3] + a[5]*b[6];
+        tmp[6] = a[6]*b[0] + a[7]*b[3] + a[8]*b[6];
+
+        tmp[1] = a[0]*b[1] + a[1]*b[4] + a[2]*b[7];
+        tmp[4] = a[3]*b[1] + a[4]*b[4] + a[5]*b[7];
+        tmp[7] = a[6]*b[1] + a[7]*b[4] + a[8]*b[7];
+
+        tmp[2] = a[0]*b[2] + a[1]*b[5] + a[2]*b[8];
+        tmp[5] = a[3]*b[2] + a[4]*b[5] + a[5]*b[8];
+        tmp[8] = a[6]*b[2] + a[7]*b[5] + a[8]*b[8];
+
+        for(int i=0; i<9; ++i)
+            out[i] = tmp[i];
+    }
+
+    // Multiply by vector
+    static inline void vmul33(const float* m, const float* v, float* out) {
+        float x = v[0], y = v[1], z = v[2];
+        out[0] = x*m[0] + y*m[1] + z*m[2];
+        out[1] = x*m[3] + y*m[4] + z*m[5];
+        out[2] = x*m[6] + y*m[7] + z*m[8];
+    }
+
+    static inline void vmul33(float* m, double* v, double* out) {
+        double x = v[0], y = v[1], z = v[2];
+        out[0] = x*m[0] + y*m[1] + z*m[2];
+        out[1] = x*m[3] + y*m[4] + z*m[5];
+        out[2] = x*m[6] + y*m[7] + z*m[8];
+    }
+
+    static inline void vmul33(double* m, double* v, double* out) {
+        double x = v[0], y = v[1], z = v[2];
+        out[0] = x*m[0] + y*m[1] + z*m[2];
+        out[1] = x*m[3] + y*m[4] + z*m[5];
+        out[2] = x*m[6] + y*m[7] + z*m[8];
+    }
 
     // Multiply the vector by the matrix transpose.  Or pre-multiply the
     // matrix by v as a row vector.  Same thing.
@@ -105,7 +266,33 @@ public:
         out[1] = x*m[1] + y*m[4] + z*m[7];
         out[2] = x*m[2] + y*m[5] + z*m[8];
     }
-        // Transpose matrix (for an orthonormal orientation matrix, this
+
+    /// Invert symmetric matrix; ~1/3 less calculations due to symmetry
+    static void invert33_sym(const float* m, float* out) {
+        // Compute the inverse as the adjoint matrix times 1/(det M).
+        // A, B ... I are the cofactors of a b c
+        //                                 d e f
+        //                                 g h i
+        // symetric: d=b, g=c, h=f
+        float a=m[0], b=m[1], c=m[2];
+        float         e=m[4], f=m[5];
+        float                 i=m[8];
+
+        float A =  (e*i - f*f);
+        float B = -(b*i - c*f);
+        float C =  (b*f - c*e);
+        float E =  (a*i - c*c);
+        float F = -(a*f - c*b);
+        float I =  (a*e - b*b);
+
+        float id = 1/(a*A + b*B + c*C);
+
+        out[0] = id*A;   out[1] = id*B;   out[2] = id*C;
+        out[3] = out[1]; out[4] = id*E;   out[5] = id*F;
+        out[6] = out[2]; out[7] = out[5]; out[8] = id*I;
+    }
+
+    // Transpose matrix (for an orthonormal orientation matrix, this
     // is the same as the inverse).
     static inline void trans33(const float* m, float* out) {
         // 0 1 2   Elements 0, 4, and 8 are the same
@@ -127,7 +314,23 @@ public:
         out[5] = m[7];
         out[7] = tmp;
     }
+
+    // Generates an orthonormal basis:
+    //   xOut becomes the unit vector in the direction of x
+    //   yOut is perpendicular to xOut in the x/y plane
+    //   zOut becomes the unit vector: (xOut cross yOut)
+    static void ortho33(const float* x, const float* y,
+                        float* xOut, float* yOut, float* zOut) {
+        float x0[3], y0[3];
+        set3(x, x0);
+        set3(y, y0);
+
+        unit3(x0, xOut);
+        cross3(xOut, y0, zOut);
+        unit3(zOut, zOut);
+        cross3(zOut, xOut, yOut);
+    }
 };
 
 }; // namespace yasim
-#endif // _YASIM_MATH_HPP
+#endif // _MATH_HPP
