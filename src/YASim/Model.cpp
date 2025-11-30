@@ -291,6 +291,12 @@ void Model::calcForces(State* s)
     float alt = Math::abs(ground[3]);
 
     // Gravity, convert to a force, then to local coordinates
+    //float grav[3];
+    //Glue::geodUp(s->pos, grav);
+    //Math::mul3(-9.8f * _body.getTotalMass(), grav, grav);
+    //Math::tmul33(s->orient, grav, grav);  // Use tmul33 (transpose) instead of vmul33
+    //_body.addForce(grav);
+
     float grav[3];
     Glue::geodUp(s->pos, grav);
     Math::mul3(-9.8f * _body.getTotalMass(), grav, grav);

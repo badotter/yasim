@@ -161,49 +161,6 @@ public:
     virtual ~XMLVisitor() {}
 };*/
 class WASMPropertyNode;
-// Minimal property node for WASM
-/*
-class WASMPropertyNode {
-private:
-    std::string _name;
-    double _value;
-    std::map<std::string, WASMPropertyNode*> _children;
-    
-public:
-    WASMPropertyNode(const std::string& name = "") : _name(name), _value(0.0) {}
-    ~WASMPropertyNode() {
-        for (auto& child : _children) {
-            delete child.second;
-        }
-    }
-    
-    double getDoubleValue() const { return _value; }
-    float getFloatValue() const { return (float)_value; }
-    bool getBoolValue() const { return _value != 0.0; }
-    void setDoubleValue(double v) { _value = v; }
-    void setFloatValue(float v) { _value = v; }
-    void setBoolValue(bool v) { _value = v ? 1.0 : 0.0; }
-    
-    WASMPropertyNode* getChild(const char* name, bool create = false) {
-        return getChild(std::string(name), create);
-    }
-    
-    WASMPropertyNode* getChild(const std::string& name, bool create = false) {
-        auto it = _children.find(name);
-        if (it != _children.end()) return it->second;
-        if (create) {
-            _children[name] = new WASMPropertyNode(name);
-            return _children[name];
-        }
-        return nullptr;
-    }
-    
-    WASMPropertyNode* getChild(const char* name, int index, bool create = false) {
-        char buf[256];
-        snprintf(buf, sizeof(buf), "%s[%d]", name, index);
-        return getChild(std::string(buf), create);
-    }
-};*/
 
 // Global property functions for WASM compatibility
 WASMPropertyNode* fgGetNode(const char* path, bool create);

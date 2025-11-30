@@ -142,6 +142,26 @@ public:
         }
     }
 
+    //New version changed to ZXY rotation order which seemed to work best for matrix2euler...?
+    static void euler2matrix(float roll, float pitch, float yaw, float* out) {
+        float sr = sin(roll), cr = cos(roll);
+        float sp = sin(pitch), cp = cos(pitch);
+        float sy = sin(yaw), cy = cos(yaw);
+
+        out[0] = cy*cp;
+        out[1] = cy*sp*sr - sy*cr;
+        out[2] = cy*sp*cr + sy*sr;
+
+        out[3] = sy*cp;
+        out[4] = sy*sp*sr + cy*cr;
+        out[5] = sy*sp*cr - cy*sr;
+
+        out[6] = -sp;
+        out[7] = cp*sr;
+        out[8] = cp*cr;
+    }
+
+    /*
     // ADD: Missing euler2matrix function
     static void euler2matrix(float roll, float pitch, float yaw, float* out) {
         float sr = sin(roll), cr = cos(roll);
@@ -159,7 +179,7 @@ public:
         out[6] = -sp;
         out[7] = cp*sr;
         out[8] = cp*cr;
-    }
+    }*/
 
     static inline float clampf(float v, float a, float b) {
         return (v < a) ? a : (v > b) ? b : v;
@@ -183,7 +203,7 @@ public:
             *yaw   = atan2f(m[3], m[0]);    // atan2(R[1][0], R[0][0])
         }
     }
-    
+
     /*
     static void matrix2euler(const float* m, float* roll, float* pitch, float* yaw) {
         *pitch = asin(-m[6]);

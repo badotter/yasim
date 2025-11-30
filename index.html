@@ -550,7 +550,6 @@
                     const currentTime = performance.now();
                     const deltaTime = (currentTime - lastTime) / 1000.0; // Convert to seconds
                     lastTime = currentTime;
-                    addToConsole(`Ticking yasim with deltaTime=${deltaTime}\n`);
                     const altitude = Module._yasim_step(deltaTime);
                     //const altitude = Module._yasim_step(0.016); // 60 FPS
                     stepCount++;
@@ -582,8 +581,9 @@
 
                     updateFlightData();
 
-                    if (1) { //(stepCount % 20 === 0 || altitude < -10) {
+                    if (stepCount % 5 === 0 || altitude < -10) {
                         Module._yasim_debug_state();
+                        //Module._test_property_precision();
                         //Module._yasim_debug_coordinate_frames();
 
                         // Get quaternion
@@ -600,6 +600,10 @@
                         // Convert quat to Euler on JS side (more stable than C++ version)
                         //const euler = quatToEuler(quat[0], quat[1], quat[2], quat[3]);
                         //addToConsole(`Quat Roll ${euler.roll.toFixed(3)} Pitch ${euler.pitch.toFixed(3)} Yaw ${euler.yaw.toFixed(3)}`);
+
+                        const acc = Module._malloc(3 * 8);
+                        Module._yasim_get_accel_vector(acc);
+                        addToConsole(`Yasim Acceleration X ${Module.HEAPF64[acc/8].toFixed(3)} Y ${Module.HEAPF64[acc/8 + 1].toFixed(3)} Z ${Module.HEAPF64[acc/8 + 2].toFixed(3)}`);
 
                         const vel = Module._malloc(3 * 8);
                         Module._yasim_get_velocity_vector(vel);

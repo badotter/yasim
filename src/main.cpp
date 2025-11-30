@@ -680,20 +680,30 @@ void yasim_debug_state() {
     yasim::Airplane* airplane = g_fdm->getAirplane();
     yasim::State* state = airplane->getModel()->getState();
 
+
+    //double pitch = fgGetDouble("/orientation/pitch-deg");           // Neutral elevator
+    //double roll = fgGetDouble("/orientation/roll-deg", 0.0);      // Neutral trim
+    //double heading = fgGetDouble("/orientation/heading-deg", 0.0);            // Neutral aileron
+
+    double pitch = asin(-state.orient[2]);  // -r02
+    double roll = atan2(state.orient[5], state.orient[8]);  // r12/r22
+    double heading = atan2(state.orient[1], state.orient[0]);
+
     printf("-----------------------------------------\n");
-    if (airplane->getThruster(0)) {
-        float tmp[3];
-        airplane->getThruster(0)->getThrust(tmp);
-        printf("Got thrust: %f %f %f\n", tmp[0], tmp[1], tmp[2]);
-    }
+    //if (airplane->getThruster(0)) {
+    //    float tmp[3];
+    //    airplane->getThruster(0)->getThrust(tmp);
+    //    printf("Got thrust: %f %f %f\n", tmp[0], tmp[1], tmp[2]);
+    //}
     printf("  pos: [%.6f, %.6f, %.6f]\n", state->pos[0], state->pos[1], state->pos[2]);
+    printf("  pitch: %.6f,  roll %.6f, heading %.6f\n", pitch, roll, heading);
     //printf("  v:   [%.6f, %.6f, %.6f]\n", state->v[0], state->v[1], state->v[2]);
     //printf("  acc: [%.6f, %.6f, %.6f]\n", state->acc[0], state->acc[1], state->acc[2]);
-    printf("  Orientation matrix:\n");
-    for(int i = 0; i < 3; i++) {
-        printf("    [%.6f, %.6f, %.6f]\n", 
-               state->orient[i*3], state->orient[i*3+1], state->orient[i*3+2]);
-    }
+    //printf("  Orientation matrix:\n");
+    //for(int i = 0; i < 3; i++) {
+    //    printf("    [%.6f, %.6f, %.6f]\n",
+    //           state->orient[i*3], state->orient[i*3+1], state->orient[i*3+2]);
+    //}
 
     //Dump all properties.
     //WASMPropertyTree::getRoot()->dump();
@@ -704,7 +714,7 @@ double yasim_get_altitude() {
     if (!g_fdm || !g_yasim_initialized) {
         return 0.0;
     }
-    
+
     yasim::Airplane* airplane = g_fdm->getAirplane();
     yasim::State* state = airplane->getModel()->getState();
     return state->pos[2]; // Z position is altitude in meters
@@ -715,10 +725,10 @@ double yasim_get_airspeed() {
     if (!g_fdm || !g_yasim_initialized) {
         return 0.0;
     }
-    
+
     yasim::Airplane* airplane = g_fdm->getAirplane();
     yasim::State* state = airplane->getModel()->getState();
-    
+
     // Calculate airspeed magnitude from velocity vector
     float speed_ms = yasim::Math::mag3(state->v);
     return speed_ms * 1.944; // Convert m/s to knots
@@ -729,10 +739,10 @@ double yasim_get_roll() {
     if (!g_fdm || !g_yasim_initialized) {
         return 0.0;
     }
-    
+
     yasim::Airplane* airplane = g_fdm->getAirplane();
     yasim::State* state = airplane->getModel()->getState();
-    
+
     float roll, pitch, yaw;
     yasim::Math::matrix2euler(state->orient, &roll, &pitch, &yaw);
     return roll * yasim::RAD2DEG;
@@ -743,10 +753,10 @@ double yasim_get_pitch() {
     if (!g_fdm || !g_yasim_initialized) {
         return 0.0;
     }
-    
+
     yasim::Airplane* airplane = g_fdm->getAirplane();
     yasim::State* state = airplane->getModel()->getState();
-    
+
     float roll, pitch, yaw;
     yasim::Math::matrix2euler(state->orient, &roll, &pitch, &yaw);
     return pitch * yasim::RAD2DEG;
@@ -757,10 +767,10 @@ double yasim_get_yaw() {
     if (!g_fdm || !g_yasim_initialized) {
         return 0.0;
     }
-    
+
     yasim::Airplane* airplane = g_fdm->getAirplane();
     yasim::State* state = airplane->getModel()->getState();
-    
+
     float roll, pitch, yaw;
     yasim::Math::matrix2euler(state->orient, &roll, &pitch, &yaw);
     return yaw * yasim::RAD2DEG;
@@ -769,92 +779,92 @@ double yasim_get_yaw() {
 EMSCRIPTEN_KEEPALIVE
 int test_rigidbody_basic() {
     printf("=== RigidBody Basic Test ===\n");
-    
+
     yasim::RigidBody body;
-    
+
     // Add some masses
     float pos1[3] = {1.0f, 0.0f, 0.0f};  // 1m forward
     float pos2[3] = {0.0f, 1.0f, 0.0f};  // 1m right
     float pos3[3] = {0.0f, 0.0f, 1.0f};  // 1m up
-    
+
     int mass1 = body.addMass(100.0f, pos1, true);   // 100kg static mass
     int mass2 = body.addMass(50.0f, pos2, false);   // 50kg dynamic mass
     int mass3 = body.addMass(75.0f, pos3, true);    // 75kg static mass
-    
+
     printf("Added masses: %d, %d, %d\n", mass1, mass2, mass3);
-    
+
     // Recalculate mass properties
     body.recalc();
-    
+
     float totalMass = body.getTotalMass();
     float cg[3];
     body.getCG(cg);
-    
+
     printf("Total mass: %.2f kg\n", totalMass);
     printf("Center of gravity: (%.3f, %.3f, %.3f)\n", cg[0], cg[1], cg[2]);
-    
+
     // Apply a force and check acceleration
     float force[3] = {1000.0f, 0.0f, 0.0f};  // 1000N forward
     body.reset();
     body.addForce(force);
-    
+
     float accel[3];
     body.getAccel(accel);
     printf("Acceleration from 1000N forward force: (%.3f, %.3f, %.3f) m/s²\n", 
            accel[0], accel[1], accel[2]);
-    
+
     // Expected: F=ma, so a = F/m = 1000/225 ≈ 4.44 m/s²
     float expected_accel = 1000.0f / totalMass;
     float error = yasim::Math::abs(accel[0] - expected_accel);
-    
+
     printf("Expected forward acceleration: %.3f m/s², Error: %.6f\n", expected_accel, error);
-    
+
     return (error < 0.001f) ? 1 : 0;  // Pass if error < 1mm/s²
 }
 
 EMSCRIPTEN_KEEPALIVE
 int test_rigidbody_torque() {
     printf("=== RigidBody Torque Test ===\n");
-    
+
     yasim::RigidBody body;
-    
+
     // Add masses to create an interesting inertia tensor
     float pos1[3] = {2.0f, 0.0f, 0.0f};  // Mass at tip of 2m lever arm
     float pos2[3] = {0.0f, 0.0f, 0.0f};  // Mass at center for stability
     body.addMass(100.0f, pos1, true);
     body.addMass(10.0f, pos2, true);   // Small mass at center
     body.recalc();
-    
+
     float cg[3];
     body.getCG(cg);
     printf("Center of gravity: (%.3f, %.3f, %.3f)\n", cg[0], cg[1], cg[2]);
-    
+
     // Apply force at the mass location (should create torque)
     float force[3] = {0.0f, 0.0f, 1000.0f};  // 1000N upward force
     body.reset();
     body.addForce(pos1, force);  // Force applied at mass position
-    
+
     float angAccel[3];
     body.getAngularAccel(angAccel);
-    
+
     printf("Angular acceleration from offset force: (%.6f, %.6f, %.6f) rad/s²\n", 
            angAccel[0], angAccel[1], angAccel[2]);
-    
+
     // Calculate expected torque: r_rel × F where r_rel is position relative to CG
     float r_rel[3] = {pos1[0] - cg[0], pos1[1] - cg[1], pos1[2] - cg[2]};
     float torque[3];
     yasim::Math::cross3(r_rel, force, torque);
     printf("Position relative to CG: (%.3f, %.3f, %.3f)\n", r_rel[0], r_rel[1], r_rel[2]);
     printf("Expected torque vector: (%.1f, %.1f, %.1f) N⋅m\n", torque[0], torque[1], torque[2]);
-    
+
     // The torque should be about Y-axis: T = r × F = (r_x, 0, 0) × (0, 0, F_z) = (0, -r_x*F_z, 0)
     float expected_torque_y = -r_rel[0] * force[2];
     printf("Expected Y-axis torque: %.1f N⋅m\n", expected_torque_y);
-    
+
     // Check if we got significant angular acceleration about Y-axis
     float ang_accel_mag = yasim::Math::mag3(angAccel);
     printf("Total angular acceleration magnitude: %.6f rad/s²\n", ang_accel_mag);
-    
+
     // Test passes if we get any measurable angular acceleration
     return (ang_accel_mag > 1e-6f) ? 1 : 0;
 }
@@ -1056,7 +1066,7 @@ int yasim_test_minimal() {
 
 EMSCRIPTEN_KEEPALIVE
 int yasim_init() {
-    printf("=== Initializing YASim FDM v1.0.2  ===\n");
+    printf("=== Initializing YASim FDM v1.0.51  ===\n");
     
     if (g_fdm) {
         delete g_fdm;
@@ -1626,6 +1636,29 @@ int yasim_load_xml_string(const char* xml_string) {
     } else {
         return 0;
     }
+}
+
+EMSCRIPTEN_KEEPALIVE
+void test_property_precision() {
+    printf("Testing property system precision...\n");
+    
+    WASMPropertyNode* node = fgGetNode("/test/precision", true);
+    
+    // Test with a float value that should round-trip perfectly
+    float original = 1.234567f;
+    node->setFloatValue(original);
+    float retrieved = node->getFloatValue();
+    
+    printf("Original: %.10f\n", original);
+    printf("Retrieved: %.10f\n", retrieved);
+    printf("Difference: %.2e\n", fabs(original - retrieved));
+    
+    // Test with extreme values
+    float small = 1e-6f;
+    node->setFloatValue(small);
+    float small_retrieved = node->getFloatValue();
+    printf("Small value: %.2e -> %.2e (diff: %.2e)\n", 
+           small, small_retrieved, fabs(small - small_retrieved));
 }
 
 

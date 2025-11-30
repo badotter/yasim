@@ -88,16 +88,16 @@ void Integrator::calcNewInterval()
     float *currRot = _s.rot;
     float *currRac = _s.racc;
     
-
     // First off, sanify the initial orientation
     orthonormalize(_s.orient);
 
     int i;
     for(i=0; i<NITER; i++) {
+	//
         // extrapolate forward based on current values of the
         // derivatives and the ORIGINAL values of the
         // position/orientation.
-
+	//
         float dt = _dt * TIMESTEP[i];
         float tmp[3];
 
@@ -159,18 +159,6 @@ void Integrator::calcNewInterval()
     // stricly correct -- rotations live in a non-cartesian space.
     // But the space is "locally" cartesian.
     State derivs;
-        for(int k=0; k<3; k++) {
-        derivs.pos[k] = 0.0;
-        derivs.v[k] = 0.0f;
-        derivs.acc[k] = 0.0f;
-        derivs.rot[k] = 0.0f;
-        derivs.racc[k] = 0.0f;
-    }
-    for(int k=0; k<9; k++) {
-        derivs.orient[k] = 0.0f;
-    }
-    derivs.dt = 0.0f;
-
     float tot = 0;
     for(i=0; i<NITER; i++) {
         float wgt = WEIGHTS[i];

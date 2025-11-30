@@ -47,10 +47,10 @@ emcc src/main.cpp src/ls_matrix.c src/vector_math.c src/tinyxml2.cpp ^
      src/YASim/yasim-common.cpp src/YASim/Version.cpp src/YASim/FGFDM.cpp ^
      src/YASim/RigidBody.cpp src/YASim/Integrator.cpp src/YASim/FGGround.cpp ^
      src/YASim/Surface.cpp src/YASim/Wing.cpp src/YASim/Ground.cpp src/YASim/Gear.cpp ^
-     src/YASim/Propeller.cpp src/YASim/PropEngine.cpp src/YASim/ElectricEngine.cpp src/YASim/YASimAtmosphere.cpp ^
+     src/YASim/Propeller.cpp src/YASim/PropEngine.cpp src/YASim/ElectricEngine.cpp ^
      src/YASim/PistonEngine.cpp src/YASim/TurbineEngine.cpp src/YASim/SimpleJet.cpp ^
      src/YASim/Turbulence.cpp src/YASim/Glue.cpp src/YASim/Hook.cpp src/YASim/Jet.cpp ^
-     src/YASim/Launchbar.cpp src/YASim/Rotor.cpp src/YASim/Rotorpart.cpp ^
+     src/YASim/Launchbar.cpp src/YASim/Rotor.cpp src/YASim/Rotorpart.cpp src/YASim/YASimAtmosphere.cpp ^
      src/YASim/ControlMap.cpp src/YASim/Model.cpp src/YASim/Airplane.cpp  ^
      -o yasim.js ^
      -Isrc -Isrc/YASim ^
@@ -62,15 +62,6 @@ emcc src/main.cpp src/ls_matrix.c src/vector_math.c src/tinyxml2.cpp ^
 
 if %ERRORLEVEL% neq 0 (
     echo Error: Compilation failed!
-    echo.
-    echo Make sure you have the following directory structure:
-    echo   src/main.cpp
-    echo   src/ls_matrix.c
-    echo   src/vector_math.c  
-    echo   src/flightgear_state.c
-    echo   src/YASim/yasim-common.cpp
-    echo   src/YASim/Math.cpp
-    echo   src/YASim/ (other YASim files)
     echo.
     pause
     exit /b 1

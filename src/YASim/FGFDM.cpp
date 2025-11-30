@@ -792,16 +792,26 @@ void FGFDM::getExternalInput(float dt)
 
 // Linearly "seeks" a property by the specified fraction of the way to
 // the target value.  Used to emulate "slowly changing" output values.
-
 static void moveprop(WASMPropertyNode* node, const std::string& prop,
                     float target, float frac)
 {
-    float val = node->getFloatValue();
+    WASMPropertyNode* childNode = node->getChild(prop.c_str(), true);
+    float val = childNode->getFloatValue();
     if(frac > 1) frac = 1;
     if(frac < 0) frac = 0;
     val += (target - val) * frac;
-    node->setFloatValue(val);
+    childNode->setFloatValue(val);
 }
+
+//static void moveprop(WASMPropertyNode* node, const std::string& prop,
+//                    float target, float frac)
+//{
+//    float val = node->getFloatValue();
+//    if(frac > 1) frac = 1;
+//    if(frac < 0) frac = 0;
+//    val += (target - val) * frac;
+//    node->setFloatValue(val);
+//}
 
 void FGFDM::setOutputProperties(float dt)
 {

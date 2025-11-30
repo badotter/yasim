@@ -1,5 +1,0 @@
-<airplane mass="600">
-  <approach speed="30" aoa="8"/>
-  <cruise speed="70" alt="1500" fuel="0.5"/>
-  <wing x="0" y="0" z="0" chord="1.5" length="4.0"/>
-</airplane>

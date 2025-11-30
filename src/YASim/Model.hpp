@@ -111,7 +111,7 @@ private:
     float _geRefPoint[3] {0,0,0};
 
     Ground* _ground_cb;
-    double _global_ground[4] {0,0,1, 0};//-1e5};
+    double _global_ground[4] {0,0,1, -1e5};
     Atmosphere _atmo;
     float _wind[3] {0,0,0};
     
